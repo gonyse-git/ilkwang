@@ -169,12 +169,19 @@ def material_master():
     if request.method == 'POST':
         return handle_material_upload()
     
-    # 현재 활성 자재기준정보 조회 (삭제된 항목도 포함하여 변경사항 표시)
-    materials = MaterialMaster.query.filter_by(
+    # 최신 업로드 시간 조회
+    latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).filter_by(
         uploaded_by=current_user.id
-    ).filter(
-        db.or_(MaterialMaster.active == True, MaterialMaster.change_type == 'deleted')
-    ).order_by(MaterialMaster.material_code).all()
+    ).scalar()
+    
+    if latest_upload:
+        # 최신 업로드 시점의 모든 항목 조회 (활성 항목 + 최신 업로드의 삭제 항목)
+        materials = MaterialMaster.query.filter_by(
+            uploaded_by=current_user.id,
+            upload_date=latest_upload
+        ).order_by(MaterialMaster.material_code).all()
+    else:
+        materials = []
     
     return render_template('material_master.html', materials=materials)
 
@@ -241,20 +248,21 @@ def handle_material_upload():
             # 삭제된 항목 처리 (기존에 있었지만 새 파일에 없는 항목)
             new_codes = {row['material_code'] for row in material_data}
             deleted_count = 0
-            for code, existing in existing_materials.items():
-                if code not in new_codes:
-                    deleted_material = MaterialMaster()
-                    deleted_material.material_code = existing.material_code
-                    deleted_material.material_name = existing.material_name
-                    deleted_material.unit = existing.unit
-                    deleted_material.unit_price = existing.unit_price
-                    deleted_material.supplier = existing.supplier
-                    deleted_material.category = existing.category
-                    deleted_material.uploaded_by = current_user.id
-                    deleted_material.change_type = 'deleted'
-                    deleted_material.active = False  # 삭제된 항목은 비활성화
-                    db.session.add(deleted_material)
-                    deleted_count += 1
+            if existing_materials:  # 기존 데이터가 있는 경우에만 삭제 처리
+                for code, existing in existing_materials.items():
+                    if code not in new_codes:
+                        deleted_material = MaterialMaster()
+                        deleted_material.material_code = existing.material_code
+                        deleted_material.material_name = existing.material_name
+                        deleted_material.unit = existing.unit
+                        deleted_material.unit_price = existing.unit_price
+                        deleted_material.supplier = existing.supplier
+                        deleted_material.category = existing.category
+                        deleted_material.uploaded_by = current_user.id
+                        deleted_material.change_type = 'deleted'
+                        deleted_material.active = False  # 삭제된 항목은 비활성화
+                        db.session.add(deleted_material)
+                        deleted_count += 1
             
             db.session.commit()
             

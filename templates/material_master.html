@@ -10,7 +10,7 @@
                 <i data-feather="database" class="me-2"></i>
                 자재기준정보 관리
             </h1>
-            <span class="badge bg-primary fs-6">총 {{ materials|length }}건</span>
+            <span class="badge bg-primary fs-6">총 {{ materials|selectattr('active')|list|length }}건</span>
         </div>
     </div>
 </div>
