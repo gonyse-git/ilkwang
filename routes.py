@@ -39,6 +39,7 @@ def login():
         
         if user and user.check_password(password) and user.active:
             login_user(user, remember=True)
+            session.permanent = True
             next_page = request.args.get('next')
             flash(f'{user.username}님, 환영합니다!', 'success')
             return redirect(next_page) if next_page else redirect(url_for('dashboard'))
