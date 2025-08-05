@@ -191,6 +191,31 @@ def material_master():
     
     return render_template('material_master.html', materials=materials)
 
+@app.route('/material_master/reset', methods=['POST'])
+@login_required
+def reset_material_master():
+    """자재기준정보 초기화"""
+    try:
+        # 현재 사용자의 모든 자재기준정보 삭제
+        deleted_count = MaterialMaster.query.filter_by(uploaded_by=current_user.id).delete()
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} reset material master data: {deleted_count} records deleted")
+        
+        return jsonify({
+            'success': True,
+            'message': f'{deleted_count}건의 자재기준정보가 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error resetting material master data: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '초기화 중 오류가 발생했습니다.'
+        }), 500
+
 def handle_material_upload():
     """자재기준정보 업로드 처리"""
     if 'file' not in request.files:

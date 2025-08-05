@@ -36,9 +36,12 @@
                         </div>
                     </div>
                     
-                    <div class="d-grid">
+                    <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-primary">
                             <i data-feather="upload" class="me-1"></i>업로드
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="resetMaterials()">
+                            <i data-feather="trash-2" class="me-1"></i>초기화
                         </button>
                     </div>
                 </form>
@@ -175,5 +178,32 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// 자재기준정보 초기화 함수
+function resetMaterials() {
+    if (confirm('모든 자재기준정보를 삭제하시겠습니까?\\n이 작업은 되돌릴 수 없습니다.')) {
+        // 초기화 요청 전송
+        fetch('/material_master/reset', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('자재기준정보가 초기화되었습니다.');
+                window.location.reload();
+            } else {
+                alert('초기화 중 오류가 발생했습니다: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('초기화 중 오류가 발생했습니다.');
+        });
+    }
+}
 </script>
 {% endblock %}
