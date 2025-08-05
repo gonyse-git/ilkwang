@@ -462,6 +462,57 @@ def save_analysis():
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)})
 
+@app.route('/delete_bom/<int:bom_id>', methods=['DELETE'])
+@login_required
+def delete_bom(bom_id):
+    """BOM 파일 삭제"""
+    try:
+        # BOM 업로드 조회 및 권한 확인
+        bom_upload = BOMUpload.query.get_or_404(bom_id)
+        
+        if bom_upload.uploaded_by != current_user.id:
+            return jsonify({
+                'success': False,
+                'message': '권한이 없습니다.'
+            }), 403
+        
+        # 관련된 BOM 항목들 삭제
+        BOMItem.query.filter_by(upload_id=bom_id).delete()
+        
+        # 해당 BOM을 사용한 분석 결과들의 차이점 삭제
+        analyses_with_bom = BOMAnalysis.query.filter(
+            (BOMAnalysis.old_bom_id == bom_id) | (BOMAnalysis.new_bom_id == bom_id)
+        ).all()
+        
+        for analysis in analyses_with_bom:
+            BOMDifference.query.filter_by(analysis_id=analysis.id).delete()
+        
+        # 해당 BOM을 사용한 분석 결과들 삭제
+        BOMAnalysis.query.filter(
+            (BOMAnalysis.old_bom_id == bom_id) | (BOMAnalysis.new_bom_id == bom_id)
+        ).delete()
+        
+        # BOM 업로드 정보 삭제
+        filename = bom_upload.filename
+        db.session.delete(bom_upload)
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} deleted BOM file: {filename} (ID: {bom_id})")
+        
+        return jsonify({
+            'success': True,
+            'message': f'"{filename}" 파일이 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error deleting BOM file {bom_id}: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '파일 삭제 중 오류가 발생했습니다.'
+        }), 500
+
 @app.route('/history')
 @login_required
 def history():
