@@ -17,12 +17,13 @@ class ExcelHandler:
             # 엑셀 파일 읽기
             df = pd.read_excel(file_content)
             
-            # 컬럼명 표준화 (대소문자 구분 없이)
+            # 컬럼명 표준화 (실제 업로드된 파일 기준)
             column_mapping = {
+                '품번': 'material_code',
+                '단가': 'unit_price',
                 '자재코드': 'material_code',
                 '자재명': 'material_name',
                 '단위': 'unit',
-                '단가': 'unit_price',
                 '공급업체': 'supplier',
                 '카테고리': 'category',
                 'material_code': 'material_code',
@@ -46,14 +47,14 @@ class ExcelHandler:
             df = df.rename(columns=actual_mapping)
             
             # 필수 컬럼 확인
-            required_columns = ['material_code', 'material_name']
+            required_columns = ['material_code']
             missing_columns = [col for col in required_columns if col not in df.columns]
             
             if missing_columns:
                 raise ValueError(f"필수 컬럼이 누락되었습니다: {', '.join(missing_columns)}")
             
             # 빈 값 제거
-            df = df.dropna(subset=['material_code', 'material_name'])
+            df = df.dropna(subset=['material_code'])
             
             # 데이터 타입 변환
             if 'unit_price' in df.columns:
@@ -64,7 +65,7 @@ class ExcelHandler:
             for _, row in df.iterrows():
                 item = {
                     'material_code': str(row['material_code']).strip(),
-                    'material_name': str(row['material_name']).strip(),
+                    'material_name': str(row.get('material_name', row['material_code'])).strip(),
                     'unit': str(row.get('unit', '')).strip() if pd.notna(row.get('unit')) else None,
                     'unit_price': row.get('unit_price') if pd.notna(row.get('unit_price')) else None,
                     'supplier': str(row.get('supplier', '')).strip() if pd.notna(row.get('supplier')) else None,

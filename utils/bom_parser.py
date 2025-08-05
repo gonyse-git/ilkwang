@@ -12,29 +12,34 @@ class BOMParser:
             # 컬럼명 표준화
             df.columns = [col.lower().strip() for col in df.columns]
             
-            # 컬럼 매핑
+            # 컬럼 매핑 (실제 업로드된 파일 기준)
             column_mapping = {
-                'level': ['level', 'lv', '레벨', '계층'],
-                'material_code': ['material_code', 'part_no', 'item_code', '자재코드', '품목코드'],
-                'material_name': ['material_name', 'part_name', 'item_name', '자재명', '품목명'],
-                'quantity': ['quantity', 'qty', '수량'],
-                'unit': ['unit', 'uom', '단위'],
-                'unit_price': ['unit_price', 'price', '단가'],
-                'parent_code': ['parent_code', 'parent', '상위코드']
+                'level': ['레벨', 'level', 'lv', '계층'],
+                'sequence': ['순번', 'seq', 'sequence', 'no'],
+                'material_code': ['품번', 'material_code', 'part_no', 'item_code', '자재코드', '품목코드'],
+                'drawing_no': ['도번', 'drawing_no', 'dwg_no', '도면번호'],
+                'material_name': ['품명', 'material_name', 'part_name', 'item_name', '자재명', '품목명'],
+                'specification': ['규격', 'spec', 'specification'],
+                'quantity': ['수량', 'quantity', 'qty'],
+                'unit_price': ['단가', 'unit_price', 'price'],
+                'total_price': ['금액', 'total_price', 'amount', '총액'],
+                'remark': ['비고', 'remark', 'note', 'comment', '메모']
             }
             
             # 실제 컬럼 매핑
             mapped_columns = {}
+            original_columns = list(df.columns)
+            
             for standard_name, possible_names in column_mapping.items():
-                for col in df.columns:
-                    if any(name.lower() in col for name in possible_names):
+                for col in original_columns:
+                    if any(name.lower() in col.lower() for name in possible_names):
                         mapped_columns[col] = standard_name
                         break
             
             df = df.rename(columns=mapped_columns)
             
             # 필수 컬럼 확인
-            required_columns = ['level', 'material_code', 'quantity']
+            required_columns = ['material_code', 'quantity']
             missing_columns = [col for col in required_columns if col not in df.columns]
             
             if missing_columns:
@@ -42,7 +47,15 @@ class BOMParser:
             
             # 데이터 정제
             df = df.dropna(subset=['material_code'])
-            df['level'] = pd.to_numeric(df['level'], errors='coerce').fillna(0).astype(int)
+            
+            # level 컬럼 처리 (없으면 sequence나 순번 기준으로 생성)
+            if 'level' not in df.columns:
+                if 'sequence' in df.columns:
+                    df['level'] = 1  # 기본값으로 1 설정
+                else:
+                    df['level'] = 1
+            
+            df['level'] = pd.to_numeric(df['level'], errors='coerce').fillna(1).astype(int)
             df['quantity'] = pd.to_numeric(df['quantity'], errors='coerce').fillna(0)
             
             # 계층구조 분석
