@@ -162,19 +162,20 @@ def dashboard():
                          recent_analyses=recent_analyses,
                          stats=stats)
 
-@app.route('/upload', methods=['GET', 'POST'])
+@app.route('/material_master', methods=['GET', 'POST'])
 @login_required
-def upload():
-    """파일 업로드 페이지"""
+def material_master():
+    """자재기준정보 관리 페이지"""
     if request.method == 'POST':
-        upload_type = request.form.get('upload_type')
-        
-        if upload_type == 'material':
-            return handle_material_upload()
-        elif upload_type == 'bom':
-            return handle_bom_upload()
+        return handle_material_upload()
     
-    return render_template('upload.html')
+    # 현재 활성 자재기준정보 조회
+    materials = MaterialMaster.query.filter_by(
+        uploaded_by=current_user.id, 
+        active=True
+    ).order_by(MaterialMaster.material_code).all()
+    
+    return render_template('material_master.html', materials=materials)
 
 def handle_material_upload():
     """자재기준정보 업로드 처리"""
@@ -217,7 +218,7 @@ def handle_material_upload():
     else:
         flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
     
-    return redirect(url_for('upload'))
+    return redirect(url_for('material_master'))
 
 def handle_bom_upload():
     """BOM 파일 업로드 처리"""
@@ -277,7 +278,13 @@ def handle_bom_upload():
     else:
         flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
     
-    return redirect(url_for('upload'))
+    return redirect(url_for('compare'))
+
+@app.route('/bom_upload', methods=['POST'])
+@login_required
+def bom_upload():
+    """BOM 파일 업로드 처리"""
+    return handle_bom_upload()
 
 @app.route('/compare')
 @login_required
