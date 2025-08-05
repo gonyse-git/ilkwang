@@ -4,12 +4,13 @@ class CostCalculator:
     """원가 계산 및 BOM 비교 유틸리티"""
     
     def calculate_bom_cost(self, bom_upload):
-        """BOM의 총 원가 계산"""
-        bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).all()
+        """계층적 BOM 원가 계산 (롤업 방식)"""
+        bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).order_by(BOMItem.level.desc()).all()
         
-        total_cost = 0
         item_costs = {}
+        level_costs = {}  # 레벨별 하위 항목들의 총 비용
         
+        # 1단계: 모든 항목의 기본 정보 설정
         for item in bom_items:
             # 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
@@ -20,24 +21,68 @@ class CostCalculator:
             unit_price = item.unit_price
             if unit_price is None and material:
                 unit_price = material.unit_price or 0
-            
             if unit_price is None:
                 unit_price = 0
             
-            item_cost = item.quantity * unit_price
+            # 원본 BOM에 금액이 명시되어 있으면 우선 사용
+            specified_total_cost = item.total_cost
+            calculated_cost = item.quantity * unit_price
+            
             item_costs[item.material_code] = {
                 'quantity': item.quantity,
                 'unit_price': unit_price,
-                'total_cost': item_cost,
-                'level': item.level,
+                'calculated_cost': calculated_cost,
+                'specified_total_cost': specified_total_cost,
+                'final_total_cost': 0,  # 롤업 계산 후 최종 비용
+                'level': item.level or 0,
                 'material_name': item.material_name
             }
-            
-            # 최상위 레벨 (level 0 또는 1)만 총 원가에 포함
-            if item.level <= 1:
-                total_cost += item_cost
         
-        return total_cost, item_costs
+        # 2단계: 계층적 롤업 계산 (최하위 레벨부터 계산)
+        max_level = max([item['level'] for item in item_costs.values()]) if item_costs else 0
+        
+        for current_level in range(max_level, -1, -1):
+            current_level_items = {k: v for k, v in item_costs.items() if v['level'] == current_level}
+            
+            for material_code, item_data in current_level_items.items():
+                if current_level == max_level:
+                    # 최하위 레벨: 단가 * 수량으로 계산
+                    item_data['final_total_cost'] = item_data['calculated_cost']
+                else:
+                    # 상위 레벨: 하위 레벨 항목들의 합산
+                    child_costs = sum([
+                        cost_data['final_total_cost'] 
+                        for code, cost_data in item_costs.items() 
+                        if cost_data['level'] == current_level + 1
+                    ])
+                    
+                    # 4단계 예외 규칙: 원본 BOM에 금액이 명시되어 있으면 우선 적용
+                    if item_data['specified_total_cost'] is not None and item_data['specified_total_cost'] > 0:
+                        item_data['final_total_cost'] = item_data['specified_total_cost']
+                    else:
+                        # 하위 레벨 합산 + 현재 레벨 계산 비용
+                        item_data['final_total_cost'] = child_costs + item_data['calculated_cost']
+        
+        # 3단계: 총 원가는 최상위 레벨의 합산
+        min_level = min([item['level'] for item in item_costs.values()]) if item_costs else 0
+        total_cost = sum([
+            item_data['final_total_cost'] 
+            for item_data in item_costs.values() 
+            if item_data['level'] == min_level
+        ])
+        
+        # 반환용 데이터 형식 맞추기
+        formatted_costs = {}
+        for material_code, item_data in item_costs.items():
+            formatted_costs[material_code] = {
+                'quantity': item_data['quantity'],
+                'unit_price': item_data['unit_price'],
+                'total_cost': item_data['final_total_cost'],
+                'level': item_data['level'],
+                'material_name': item_data['material_name']
+            }
+        
+        return total_cost, formatted_costs
     
     def compare_boms(self, old_bom, new_bom):
         """두 BOM 간의 차이점 분석"""
