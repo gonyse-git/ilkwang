@@ -37,7 +37,7 @@ def login():
         
         user = User.query.filter_by(username=username).first()
         
-        if user and user.check_password(password) and user.is_active:
+        if user and user.check_password(password) and user.active:
             login_user(user, remember=True)
             next_page = request.args.get('next')
             flash(f'{user.username}님, 환영합니다!', 'success')
@@ -78,7 +78,9 @@ def register():
             return render_template('login.html')
         
         # 새 사용자 생성
-        user = User(username=username, email=email)
+        user = User()
+        user.username = username
+        user.email = email
         user.set_password(password)
         
         # 첫 번째 사용자는 관리자로 설정
@@ -155,19 +157,18 @@ def handle_material_upload():
             material_data = excel_handler.process_material_master(file)
             
             # 기존 데이터 비활성화
-            MaterialMaster.query.filter_by(uploaded_by=current_user.id).update({'is_active': False})
+            MaterialMaster.query.filter_by(uploaded_by=current_user.id).update({'active': False})
             
             # 새 데이터 저장
             for row in material_data:
-                material = MaterialMaster(
-                    material_code=row['material_code'],
-                    material_name=row['material_name'],
-                    unit=row.get('unit'),
-                    unit_price=row.get('unit_price'),
-                    supplier=row.get('supplier'),
-                    category=row.get('category'),
-                    uploaded_by=current_user.id
-                )
+                material = MaterialMaster()
+                material.material_code = row['material_code']
+                material.material_name = row['material_name']
+                material.unit = row.get('unit')
+                material.unit_price = row.get('unit_price')
+                material.supplier = row.get('supplier')
+                material.category = row.get('category')
+                material.uploaded_by = current_user.id
                 db.session.add(material)
             
             db.session.commit()
@@ -198,18 +199,17 @@ def handle_bom_upload():
     if file and allowed_file(file.filename):
         try:
             # 파일 저장
-            filename = secure_filename(file.filename)
+            filename = secure_filename(file.filename or '')
             file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
             file.save(file_path)
             
             # BOM 업로드 기록 생성
-            bom_upload = BOMUpload(
-                filename=filename,
-                file_path=file_path,
-                uploaded_by=current_user.id,
-                description=description,
-                bom_type=bom_type
-            )
+            bom_upload = BOMUpload()
+            bom_upload.filename = filename
+            bom_upload.file_path = file_path
+            bom_upload.uploaded_by = current_user.id
+            bom_upload.description = description
+            bom_upload.bom_type = bom_type
             db.session.add(bom_upload)
             db.session.commit()
             
@@ -219,17 +219,16 @@ def handle_bom_upload():
             
             # BOM 항목들 저장
             for item_data in bom_items:
-                bom_item = BOMItem(
-                    upload_id=bom_upload.id,
-                    level=item_data['level'],
-                    parent_code=item_data.get('parent_code'),
-                    material_code=item_data['material_code'],
-                    material_name=item_data.get('material_name'),
-                    quantity=item_data['quantity'],
-                    unit=item_data.get('unit'),
-                    unit_price=item_data.get('unit_price'),
-                    total_cost=item_data.get('total_cost')
-                )
+                bom_item = BOMItem()
+                bom_item.upload_id = bom_upload.id
+                bom_item.level = item_data['level']
+                bom_item.parent_code = item_data.get('parent_code')
+                bom_item.material_code = item_data['material_code']
+                bom_item.material_name = item_data.get('material_name')
+                bom_item.quantity = item_data['quantity']
+                bom_item.unit = item_data.get('unit')
+                bom_item.unit_price = item_data.get('unit_price')
+                bom_item.total_cost = item_data.get('total_cost')
                 db.session.add(bom_item)
             
             db.session.commit()
@@ -282,18 +281,17 @@ def save_analysis():
     data = request.get_json()
     
     try:
-        analysis = BOMAnalysis(
-            analysis_name=data['analysis_name'],
-            old_bom_id=data['old_bom_id'],
-            new_bom_id=data['new_bom_id'],
-            analyzed_by=current_user.id,
-            total_old_cost=data.get('total_old_cost', 0),
-            total_new_cost=data.get('total_new_cost', 0),
-            cost_difference=data.get('cost_difference', 0),
-            added_items_count=data.get('added_items_count', 0),
-            deleted_items_count=data.get('deleted_items_count', 0),
-            changed_items_count=data.get('changed_items_count', 0)
-        )
+        analysis = BOMAnalysis()
+        analysis.analysis_name = data['analysis_name']
+        analysis.old_bom_id = data['old_bom_id']
+        analysis.new_bom_id = data['new_bom_id']
+        analysis.analyzed_by = current_user.id
+        analysis.total_old_cost = data.get('total_old_cost', 0)
+        analysis.total_new_cost = data.get('total_new_cost', 0)
+        analysis.cost_difference = data.get('cost_difference', 0)
+        analysis.added_items_count = data.get('added_items_count', 0)
+        analysis.deleted_items_count = data.get('deleted_items_count', 0)
+        analysis.changed_items_count = data.get('changed_items_count', 0)
         
         db.session.add(analysis)
         db.session.commit()
@@ -301,22 +299,21 @@ def save_analysis():
         # 차이점 상세 정보 저장
         if 'differences' in data:
             for diff_data in data['differences']:
-                difference = BOMDifference(
-                    analysis_id=analysis.id,
-                    material_code=diff_data['material_code'],
-                    material_name=diff_data.get('material_name'),
-                    change_type=diff_data['change_type'],
-                    level=diff_data.get('level'),
-                    old_quantity=diff_data.get('old_quantity'),
-                    old_unit_price=diff_data.get('old_unit_price'),
-                    old_total_cost=diff_data.get('old_total_cost'),
-                    new_quantity=diff_data.get('new_quantity'),
-                    new_unit_price=diff_data.get('new_unit_price'),
-                    new_total_cost=diff_data.get('new_total_cost'),
-                    quantity_diff=diff_data.get('quantity_diff'),
-                    price_diff=diff_data.get('price_diff'),
-                    cost_diff=diff_data.get('cost_diff')
-                )
+                difference = BOMDifference()
+                difference.analysis_id = analysis.id
+                difference.material_code = diff_data['material_code']
+                difference.material_name = diff_data.get('material_name')
+                difference.change_type = diff_data['change_type']
+                difference.level = diff_data.get('level')
+                difference.old_quantity = diff_data.get('old_quantity')
+                difference.old_unit_price = diff_data.get('old_unit_price')
+                difference.old_total_cost = diff_data.get('old_total_cost')
+                difference.new_quantity = diff_data.get('new_quantity')
+                difference.new_unit_price = diff_data.get('new_unit_price')
+                difference.new_total_cost = diff_data.get('new_total_cost')
+                difference.quantity_diff = diff_data.get('quantity_diff')
+                difference.price_diff = diff_data.get('price_diff')
+                difference.cost_diff = diff_data.get('cost_diff')
                 db.session.add(difference)
         
         db.session.commit()

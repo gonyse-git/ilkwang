@@ -13,7 +13,7 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     role = db.Column(db.String(20), default='user')  # admin, user
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    is_active = db.Column(db.Boolean, default=True)
+    active = db.Column(db.Boolean, default=True)
     
     # 관계
     material_uploads = db.relationship('MaterialMaster', backref='uploaded_by_user', lazy=True)
@@ -42,7 +42,7 @@ class MaterialMaster(db.Model):
     category = db.Column(db.String(50))
     upload_date = db.Column(db.DateTime, default=datetime.utcnow)
     uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    is_active = db.Column(db.Boolean, default=True)
+    active = db.Column(db.Boolean, default=True)
     
     def __repr__(self):
         return f'<Material {self.material_code}: {self.material_name}>'
