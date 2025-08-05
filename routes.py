@@ -45,8 +45,44 @@ def login():
             return redirect(next_page) if next_page else redirect(url_for('dashboard'))
         else:
             flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+            app.logger.debug(f'Login failed for user: {username}')
     
     return render_template('login.html')
+
+@app.route('/simple_login', methods=['GET', 'POST'])
+def simple_login():
+    """간단한 로그인 페이지 (테스트용)"""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        app.logger.debug(f'Simple login attempt: {username}')
+        
+        if not username or not password:
+            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
+            return render_template('simple_login.html')
+        
+        user = User.query.filter_by(username=username).first()
+        app.logger.debug(f'User found: {user is not None}')
+        
+        if user:
+            app.logger.debug(f'Password check: {user.check_password(password)}')
+            app.logger.debug(f'User active: {user.active}')
+        
+        if user and user.check_password(password) and user.active:
+            login_user(user, remember=True)
+            session.permanent = True
+            flash(f'{user.username}님, 환영합니다!', 'success')
+            app.logger.debug(f'Login successful for: {username}')
+            return redirect(url_for('dashboard'))
+        else:
+            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+            app.logger.debug(f'Login failed for user: {username}')
+    
+    return render_template('simple_login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
