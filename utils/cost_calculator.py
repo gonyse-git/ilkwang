@@ -14,7 +14,7 @@ class CostCalculator:
             # 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
-                is_active=True
+                active=True
             ).first()
             
             unit_price = item.unit_price

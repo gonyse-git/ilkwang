@@ -377,10 +377,13 @@ def bom_upload():
     """BOM 파일 업로드 처리"""
     return handle_bom_upload()
 
-@app.route('/compare')
+@app.route('/compare', methods=['GET', 'POST'])
 @login_required
 def compare():
     """BOM 비교 페이지"""
+    if request.method == 'POST':
+        return handle_bom_upload()
+    
     # 사용자의 BOM 업로드 목록 조회
     bom_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).all()
     
