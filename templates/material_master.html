@@ -53,9 +53,16 @@
                             <li>단가</li>
                         </ul>
                         <p class="mb-1"><strong>선택 컬럼:</strong></p>
-                        <ul class="mb-0">
+                        <ul class="mb-2">
                             <li>자재명, 단위, 공급업체, 카테고리</li>
                         </ul>
+                        <p class="mb-1"><strong>변경사항 표시:</strong></p>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="badge bg-success">신규</span>
+                            <span class="badge bg-warning text-dark">수정</span>
+                            <span class="badge bg-danger">삭제</span>
+                            <span class="badge bg-secondary">변경없음</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -90,16 +97,39 @@
                         </thead>
                         <tbody>
                             {% for material in materials %}
-                            <tr>
+                            <tr class="{% if material.change_type == 'new' %}table-success{% elif material.change_type == 'updated' %}table-warning{% elif material.change_type == 'deleted' %}table-danger{% endif %}">
                                 <td>
                                     <small class="text-primary fw-bold">{{ material.material_code }}</small>
+                                    {% if material.change_type %}
+                                        <span class="badge ms-1 
+                                            {% if material.change_type == 'new' %}bg-success
+                                            {% elif material.change_type == 'updated' %}bg-warning text-dark
+                                            {% elif material.change_type == 'deleted' %}bg-danger
+                                            {% else %}bg-secondary{% endif %}" style="font-size: 0.6rem;">
+                                            {% if material.change_type == 'new' %}신규
+                                            {% elif material.change_type == 'updated' %}수정
+                                            {% elif material.change_type == 'deleted' %}삭제
+                                            {% else %}변경없음{% endif %}
+                                        </span>
+                                    {% endif %}
                                 </td>
                                 <td>
                                     <small>{{ material.material_name or '-' }}</small>
                                 </td>
                                 <td class="text-end">
                                     {% if material.unit_price %}
-                                        <small class="text-danger fw-bold">{{ "{:,}".format(material.unit_price|int) }}원</small>
+                                        <div>
+                                            <small class="text-danger fw-bold">{{ "{:,}".format(material.unit_price|int) }}원</small>
+                                            {% if material.change_type == 'updated' and material.old_unit_price %}
+                                                <br><small class="text-muted text-decoration-line-through">
+                                                    이전: {{ "{:,}".format(material.old_unit_price|int) }}원
+                                                </small>
+                                                {% set price_diff = material.unit_price - material.old_unit_price %}
+                                                <br><small class="{% if price_diff > 0 %}text-danger{% else %}text-success{% endif %} fw-bold">
+                                                    {% if price_diff > 0 %}+{% endif %}{{ "{:,}".format(price_diff|int) }}원
+                                                </small>
+                                            {% endif %}
+                                        </div>
                                     {% else %}
                                         <small class="text-muted">-</small>
                                     {% endif %}

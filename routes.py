@@ -169,10 +169,11 @@ def material_master():
     if request.method == 'POST':
         return handle_material_upload()
     
-    # 현재 활성 자재기준정보 조회
+    # 현재 활성 자재기준정보 조회 (삭제된 항목도 포함하여 변경사항 표시)
     materials = MaterialMaster.query.filter_by(
-        uploaded_by=current_user.id, 
-        active=True
+        uploaded_by=current_user.id
+    ).filter(
+        db.or_(MaterialMaster.active == True, MaterialMaster.change_type == 'deleted')
     ).order_by(MaterialMaster.material_code).all()
     
     return render_template('material_master.html', materials=materials)
@@ -194,10 +195,18 @@ def handle_material_upload():
             excel_handler = ExcelHandler()
             material_data = excel_handler.process_material_master(file)
             
+            # 기존 활성 데이터 조회
+            existing_materials = {m.material_code: m for m in 
+                                MaterialMaster.query.filter_by(uploaded_by=current_user.id, active=True).all()}
+            
             # 기존 데이터 비활성화
             MaterialMaster.query.filter_by(uploaded_by=current_user.id).update({'active': False})
             
-            # 새 데이터 저장
+            # 변경사항 분석 및 새 데이터 저장
+            new_count = 0
+            updated_count = 0
+            unchanged_count = 0
+            
             for row in material_data:
                 material = MaterialMaster()
                 material.material_code = row['material_code']
@@ -207,10 +216,53 @@ def handle_material_upload():
                 material.supplier = row.get('supplier')
                 material.category = row.get('category')
                 material.uploaded_by = current_user.id
+                
+                # 변경사항 분석 (기존 데이터가 있는 경우에만)
+                if existing_materials:  # 기존 데이터가 있는 경우에만 비교
+                    if row['material_code'] in existing_materials:
+                        existing = existing_materials[row['material_code']]
+                        # 단가 변경 확인
+                        if existing.unit_price != material.unit_price:
+                            material.change_type = 'updated'
+                            material.old_unit_price = existing.unit_price
+                            updated_count += 1
+                        else:
+                            material.change_type = 'unchanged'
+                            unchanged_count += 1
+                    else:
+                        material.change_type = 'new'
+                        new_count += 1
+                else:
+                    # 첫 번째 업로드인 경우 change_type을 설정하지 않음
+                    material.change_type = None
+                
                 db.session.add(material)
             
+            # 삭제된 항목 처리 (기존에 있었지만 새 파일에 없는 항목)
+            new_codes = {row['material_code'] for row in material_data}
+            deleted_count = 0
+            for code, existing in existing_materials.items():
+                if code not in new_codes:
+                    deleted_material = MaterialMaster()
+                    deleted_material.material_code = existing.material_code
+                    deleted_material.material_name = existing.material_name
+                    deleted_material.unit = existing.unit
+                    deleted_material.unit_price = existing.unit_price
+                    deleted_material.supplier = existing.supplier
+                    deleted_material.category = existing.category
+                    deleted_material.uploaded_by = current_user.id
+                    deleted_material.change_type = 'deleted'
+                    deleted_material.active = False  # 삭제된 항목은 비활성화
+                    db.session.add(deleted_material)
+                    deleted_count += 1
+            
             db.session.commit()
-            flash(f'자재기준정보 {len(material_data)}건이 업로드되었습니다.', 'success')
+            
+            # 변경사항 요약 메시지
+            if existing_materials:
+                flash(f'자재기준정보가 업데이트되었습니다. 신규: {new_count}건, 수정: {updated_count}건, 삭제: {deleted_count}건, 변경없음: {unchanged_count}건', 'success')
+            else:
+                flash(f'자재기준정보 {len(material_data)}건이 업로드되었습니다.', 'success')
             
         except Exception as e:
             db.session.rollback()

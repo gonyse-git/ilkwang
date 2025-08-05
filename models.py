@@ -43,6 +43,8 @@ class MaterialMaster(db.Model):
     upload_date = db.Column(db.DateTime, default=datetime.utcnow)
     uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     active = db.Column(db.Boolean, default=True)
+    change_type = db.Column(db.String(20))  # 'new', 'updated', 'unchanged', 'deleted'
+    old_unit_price = db.Column(db.Float)  # 이전 단가 (변경사항 비교용)
     
     def __repr__(self):
         return f'<Material {self.material_code}: {self.material_name}>'
