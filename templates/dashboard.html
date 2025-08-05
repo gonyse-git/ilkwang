@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% block title %}대시보드 - 일광대시보드{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3">
+                <i data-feather="home" class="me-2"></i>
+                대시보드
+            </h1>
+            <div class="text-muted">
+                <i data-feather="user" class="me-1"></i>
+                {{ current_user.username }}님 환영합니다
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 통계 카드 -->
+<div class="row mb-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">총 업로드</h5>
+                        <h2 class="mb-0">{{ stats.total_uploads }}</h2>
+                    </div>
+                    <div>
+                        <i data-feather="upload" style="width: 48px; height: 48px;"></i>
+                    </div>
+                </div>
+                <small class="text-white-50">BOM 파일 업로드 수</small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">총 분석</h5>
+                        <h2 class="mb-0">{{ stats.total_analyses }}</h2>
+                    </div>
+                    <div>
+                        <i data-feather="git-compare" style="width: 48px; height: 48px;"></i>
+                    </div>
+                </div>
+                <small class="text-white-50">완료된 BOM 비교분석</small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">자재 정보</h5>
+                        <h2 class="mb-0">{{ stats.total_materials }}</h2>
+                    </div>
+                    <div>
+                        <i data-feather="package" style="width: 48px; height: 48px;"></i>
+                    </div>
+                </div>
+                <small class="text-white-50">등록된 자재 수</small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">퀵 액션</h5>
+                        <div class="btn-group-vertical d-grid gap-1">
+                            <a href="{{ url_for('upload') }}" class="btn btn-outline-light btn-sm">
+                                <i data-feather="upload" class="me-1"></i>업로드
+                            </a>
+                            <a href="{{ url_for('compare') }}" class="btn btn-outline-light btn-sm">
+                                <i data-feather="git-compare" class="me-1"></i>비교
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 최근 활동 -->
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i data-feather="upload" class="me-2"></i>
+                    최근 업로드
+                </h5>
+                <a href="{{ url_for('upload') }}" class="btn btn-sm btn-outline-primary">
+                    <i data-feather="plus" class="me-1"></i>새 업로드
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_uploads %}
+                <div class="list-group list-group-flush">
+                    {% for upload in recent_uploads %}
+                    <div class="list-group-item d-flex justify-content-between align-items-start">
+                        <div class="ms-2 me-auto">
+                            <div class="fw-bold">{{ upload.filename }}</div>
+                            <small class="text-muted">
+                                {{ upload.upload_date.strftime('%Y-%m-%d %H:%M') }}
+                            </small>
+                            {% if upload.description %}
+                            <div class="small text-secondary">{{ upload.description }}</div>
+                            {% endif %}
+                        </div>
+                        <span class="badge bg-primary rounded-pill">{{ upload.bom_type|upper }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <i data-feather="inbox" style="width: 48px; height: 48px;" class="mb-3"></i>
+                    <p>업로드된 파일이 없습니다.</p>
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                        <i data-feather="upload" class="me-1"></i>첫 번째 파일 업로드하기
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i data-feather="git-compare" class="me-2"></i>
+                    최근 분석
+                </h5>
+                <a href="{{ url_for('compare') }}" class="btn btn-sm btn-outline-success">
+                    <i data-feather="plus" class="me-1"></i>새 분석
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_analyses %}
+                <div class="list-group list-group-flush">
+                    {% for analysis in recent_analyses %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                <a href="{{ url_for('view_analysis', analysis_id=analysis.id) }}" class="text-decoration-none">
+                                    {{ analysis.analysis_name }}
+                                </a>
+                            </h6>
+                            <small class="text-muted">{{ analysis.analysis_date.strftime('%Y-%m-%d') }}</small>
+                        </div>
+                        <div class="row small text-muted">
+                            <div class="col-6">
+                                Old: {{ analysis.old_bom.filename[:20] }}...
+                            </div>
+                            <div class="col-6">
+                                New: {{ analysis.new_bom.filename[:20] }}...
+                            </div>
+                        </div>
+                        {% if analysis.cost_difference is not none %}
+                        <div class="mt-2">
+                            <span class="badge bg-{{ 'success' if analysis.cost_difference >= 0 else 'danger' }}">
+                                원가차이: {{ "{:,.0f}".format(analysis.cost_difference) }}원
+                            </span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <i data-feather="search" style="width: 48px; height: 48px;" class="mb-3"></i>
+                    <p>분석 결과가 없습니다.</p>
+                    <a href="{{ url_for('compare') }}" class="btn btn-success">
+                        <i data-feather="git-compare" class="me-1"></i>첫 번째 분석 시작하기
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 빠른 시작 가이드 -->
+{% if stats.total_uploads == 0 %}
+<div class="row">
+    <div class="col-12">
+        <div class="card border-primary">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i data-feather="help-circle" class="me-2"></i>
+                    빠른 시작 가이드
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center mb-3">
+                        <div class="step-number bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 40px; height: 40px;">
+                            1
+                        </div>
+                        <h6>자재정보 준비</h6>
+                        <p class="small text-muted">자재코드, 자재명, 단가가 포함된 엑셀 파일을 준비하세요.</p>
+                    </div>
+                    <div class="col-md-3 text-center mb-3">
+                        <div class="step-number bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 40px; height: 40px;">
+                            2
+                        </div>
+                        <h6>BOM 파일 준비</h6>
+                        <p class="small text-muted">Level, 자재코드, 수량이 포함된 BOM 엑셀 파일을 준비하세요.</p>
+                    </div>
+                    <div class="col-md-3 text-center mb-3">
+                        <div class="step-number bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 40px; height: 40px;">
+                            3
+                        </div>
+                        <h6>파일 업로드</h6>
+                        <p class="small text-muted">준비한 파일들을 시스템에 업로드합니다.</p>
+                    </div>
+                    <div class="col-md-3 text-center mb-3">
+                        <div class="step-number bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 40px; height: 40px;">
+                            4
+                        </div>
+                        <h6>비교 분석</h6>
+                        <p class="small text-muted">Old BOM과 New BOM을 선택하여 비교 분석을 실행합니다.</p>
+                    </div>
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg">
+                        <i data-feather="arrow-right" class="me-2"></i>지금 시작하기
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.step-number {
+    font-weight: bold;
+    font-size: 1.1rem;
+}
+
+.card {
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+.list-group-item {
+    border-left: none;
+    border-right: none;
+}
+
+.list-group-item:first-child {
+    border-top: none;
+}
+
+.list-group-item:last-child {
+    border-bottom: none;
+}
+</style>
+{% endblock %}

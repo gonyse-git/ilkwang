@@ -1,0 +1,140 @@
+from datetime import datetime
+from app import db
+from flask_login import UserMixin
+from werkzeug.security import generate_password_hash, check_password_hash
+
+class User(UserMixin, db.Model):
+    """사용자 모델"""
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(256), nullable=False)
+    role = db.Column(db.String(20), default='user')  # admin, user
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    # 관계
+    material_uploads = db.relationship('MaterialMaster', backref='uploaded_by_user', lazy=True)
+    bom_uploads = db.relationship('BOMUpload', backref='uploaded_by_user', lazy=True)
+    analyses = db.relationship('BOMAnalysis', backref='analyzed_by_user', lazy=True)
+    
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+    
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+    
+    def __repr__(self):
+        return f'<User {self.username}>'
+
+class MaterialMaster(db.Model):
+    """자재기준정보 모델"""
+    __tablename__ = 'material_master'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    material_code = db.Column(db.String(50), nullable=False, index=True)
+    material_name = db.Column(db.String(200), nullable=False)
+    unit = db.Column(db.String(10))
+    unit_price = db.Column(db.Float)
+    supplier = db.Column(db.String(100))
+    category = db.Column(db.String(50))
+    upload_date = db.Column(db.DateTime, default=datetime.utcnow)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def __repr__(self):
+        return f'<Material {self.material_code}: {self.material_name}>'
+
+class BOMUpload(db.Model):
+    """BOM 업로드 기록 모델"""
+    __tablename__ = 'bom_uploads'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(200), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    upload_date = db.Column(db.DateTime, default=datetime.utcnow)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    description = db.Column(db.Text)
+    bom_type = db.Column(db.String(20))  # 'old', 'new'
+    
+    # 관계
+    bom_items = db.relationship('BOMItem', backref='upload', lazy=True, cascade='all, delete-orphan')
+    
+    def __repr__(self):
+        return f'<BOMUpload {self.filename}>'
+
+class BOMItem(db.Model):
+    """BOM 항목 모델"""
+    __tablename__ = 'bom_items'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    upload_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
+    level = db.Column(db.Integer, nullable=False)  # 계층 레벨
+    parent_code = db.Column(db.String(50))  # 상위 코드
+    material_code = db.Column(db.String(50), nullable=False)
+    material_name = db.Column(db.String(200))
+    quantity = db.Column(db.Float, nullable=False)
+    unit = db.Column(db.String(10))
+    unit_price = db.Column(db.Float)
+    total_cost = db.Column(db.Float)
+    
+    def __repr__(self):
+        return f'<BOMItem {self.material_code}: {self.quantity}>'
+
+class BOMAnalysis(db.Model):
+    """BOM 분석 결과 모델"""
+    __tablename__ = 'bom_analyses'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    analysis_name = db.Column(db.String(200), nullable=False)
+    old_bom_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
+    new_bom_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
+    analysis_date = db.Column(db.DateTime, default=datetime.utcnow)
+    analyzed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    
+    # 분석 결과 요약
+    total_old_cost = db.Column(db.Float)
+    total_new_cost = db.Column(db.Float)
+    cost_difference = db.Column(db.Float)
+    added_items_count = db.Column(db.Integer, default=0)
+    deleted_items_count = db.Column(db.Integer, default=0)
+    changed_items_count = db.Column(db.Integer, default=0)
+    
+    # 관계
+    old_bom = db.relationship('BOMUpload', foreign_keys=[old_bom_id], backref='old_analyses')
+    new_bom = db.relationship('BOMUpload', foreign_keys=[new_bom_id], backref='new_analyses')
+    differences = db.relationship('BOMDifference', backref='analysis', lazy=True, cascade='all, delete-orphan')
+    
+    def __repr__(self):
+        return f'<BOMAnalysis {self.analysis_name}>'
+
+class BOMDifference(db.Model):
+    """BOM 차이점 모델"""
+    __tablename__ = 'bom_differences'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    analysis_id = db.Column(db.Integer, db.ForeignKey('bom_analyses.id'), nullable=False)
+    material_code = db.Column(db.String(50), nullable=False)
+    material_name = db.Column(db.String(200))
+    change_type = db.Column(db.String(20), nullable=False)  # 'added', 'deleted', 'quantity_changed', 'price_changed'
+    level = db.Column(db.Integer)
+    
+    # Old BOM 데이터
+    old_quantity = db.Column(db.Float)
+    old_unit_price = db.Column(db.Float)
+    old_total_cost = db.Column(db.Float)
+    
+    # New BOM 데이터
+    new_quantity = db.Column(db.Float)
+    new_unit_price = db.Column(db.Float)
+    new_total_cost = db.Column(db.Float)
+    
+    # 차이값
+    quantity_diff = db.Column(db.Float)
+    price_diff = db.Column(db.Float)
+    cost_diff = db.Column(db.Float)
+    
+    def __repr__(self):
+        return f'<BOMDifference {self.material_code}: {self.change_type}>'

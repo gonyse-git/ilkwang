@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block title %}BOM 비교분석 - 일광대시보드{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="h3 mb-4">
+            <i data-feather="git-compare" class="me-2"></i>
+            BOM 비교분석
+        </h1>
+    </div>
+</div>
+
+{% if not view_mode %}
+<!-- BOM 선택 섹션 -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="settings" class="me-2"></i>
+                    분석 설정
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" id="compareForm">
+                    <div class="row">
+                        <div class="col-md-5">
+                            <label for="old_bom_id" class="form-label">Old BOM 선택</label>
+                            <select class="form-select" id="old_bom_id" name="old_bom_id" required>
+                                <option value="">Old BOM을 선택하세요</option>
+                                {% for upload in bom_uploads %}
+                                <option value="{{ upload.id }}" 
+                                        {% if upload.id == old_bom_id %}selected{% endif %}>
+                                    {{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label for="new_bom_id" class="form-label">New BOM 선택</label>
+                            <select class="form-select" id="new_bom_id" name="new_bom_id" required>
+                                <option value="">New BOM을 선택하세요</option>
+                                {% for upload in bom_uploads %}
+                                <option value="{{ upload.id }}" 
+                                        {% if upload.id == new_bom_id %}selected{% endif %}>
+                                    {{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i data-feather="play" class="me-1"></i>분석 시작
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                
+                {% if bom_uploads|length == 0 %}
+                <div class="alert alert-warning mt-3">
+                    <i data-feather="alert-triangle" class="me-2"></i>
+                    업로드된 BOM 파일이 없습니다. 
+                    <a href="{{ url_for('upload') }}" class="alert-link">파일 업로드 페이지</a>에서 
+                    BOM 파일을 먼저 업로드해주세요.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 비교 결과 섹션 -->
+{% if comparison_result or analysis %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i data-feather="bar-chart-2" class="me-2"></i>
+                    분석 결과 요약
+                </h5>
+                {% if comparison_result and not view_mode %}
+                <button type="button" class="btn btn-success btn-sm" onclick="saveAnalysis()">
+                    <i data-feather="save" class="me-1"></i>분석 결과 저장
+                </button>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% set stats = comparison_result.stats if comparison_result else analysis %}
+                {% set old_bom = comparison_result.old_bom if comparison_result else analysis.old_bom %}
+                {% set new_bom = comparison_result.new_bom if comparison_result else analysis.new_bom %}
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-muted">비교 대상</h6>
+                        <div class="mb-2">
+                            <strong>Old BOM:</strong> {{ old_bom.filename }}
+                            <small class="text-muted">({{ old_bom.upload_date.strftime('%Y-%m-%d') }})</small>
+                        </div>
+                        <div class="mb-3">
+                            <strong>New BOM:</strong> {{ new_bom.filename }}
+                            <small class="text-muted">({{ new_bom.upload_date.strftime('%Y-%m-%d') }})</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted">원가 분석</h6>
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <div class="text-muted small">Old BOM 원가</div>
+                                    <div class="h5 mb-0">{{ "{:,.0f}".format(stats.total_old_cost) }}원</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <div class="text-muted small">New BOM 원가</div>
+                                    <div class="h5 mb-0">{{ "{:,.0f}".format(stats.total_new_cost) }}원</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="border rounded p-2 text-center bg-{{ 'success' if stats.cost_difference >= 0 else 'danger' }} text-white">
+                                <div class="small">원가 차이</div>
+                                <div class="h5 mb-0">
+                                    {{ "{:+,.0f}".format(stats.cost_difference) }}원
+                                    ({{ "{:+.1f}".format(stats.cost_difference_percentage) }}%)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <div class="h4 text-success">{{ stats.added_items_count }}</div>
+                            <div class="text-muted small">신규 추가</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <div class="h4 text-danger">{{ stats.deleted_items_count }}</div>
+                            <div class="text-muted small">삭제</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <div class="h4 text-warning">{{ stats.changed_items_count }}</div>
+                            <div class="text-muted small">변경</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <div class="h4 text-info">{{ stats.added_items_count + stats.deleted_items_count + stats.changed_items_count }}</div>
+                            <div class="text-muted small">총 차이점</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 상세 비교 결과 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="list" class="me-2"></i>
+                    상세 변경사항
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- 필터 버튼 -->
+                <div class="mb-3">
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-secondary active" onclick="filterChanges('all')">
+                            전체
+                        </button>
+                        <button type="button" class="btn btn-outline-success" onclick="filterChanges('added')">
+                            신규 추가 ({{ stats.added_items_count }})
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="filterChanges('deleted')">
+                            삭제 ({{ stats.deleted_items_count }})
+                        </button>
+                        <button type="button" class="btn btn-outline-warning" onclick="filterChanges('changed')">
+                            변경 ({{ stats.changed_items_count }})
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 변경사항 테이블 -->
+                <div class="table-responsive">
+                    <table class="table table-sm" id="changesTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>구분</th>
+                                <th>레벨</th>
+                                <th>자재코드</th>
+                                <th>자재명</th>
+                                <th>Old 수량</th>
+                                <th>New 수량</th>
+                                <th>수량 차이</th>
+                                <th>Old 단가</th>
+                                <th>New 단가</th>
+                                <th>단가 차이</th>
+                                <th>원가 차이</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set differences = comparison_result.differences if comparison_result else analysis.differences %}
+                            {% for diff in differences %}
+                            <tr class="change-row change-{{ diff.change_type }}" data-change-type="{{ diff.change_type }}">
+                                <td>
+                                    {% if diff.change_type == 'added' %}
+                                    <span class="badge bg-success">신규</span>
+                                    {% elif diff.change_type == 'deleted' %}
+                                    <span class="badge bg-danger">삭제</span>
+                                    {% elif 'quantity' in diff.change_type %}
+                                    <span class="badge bg-warning">수량변경</span>
+                                    {% elif 'price' in diff.change_type %}
+                                    <span class="badge bg-info">단가변경</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ diff.change_type }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ diff.level or '' }}</td>
+                                <td class="font-monospace">{{ diff.material_code }}</td>
+                                <td>{{ diff.material_name or '' }}</td>
+                                <td class="text-end">{{ "{:,.2f}".format(diff.old_quantity) if diff.old_quantity else '-' }}</td>
+                                <td class="text-end">{{ "{:,.2f}".format(diff.new_quantity) if diff.new_quantity else '-' }}</td>
+                                <td class="text-end text-{{ 'success' if diff.quantity_diff > 0 else 'danger' if diff.quantity_diff < 0 else 'muted' }}">
+                                    {{ "{:+,.2f}".format(diff.quantity_diff) if diff.quantity_diff else '0' }}
+                                </td>
+                                <td class="text-end">{{ "{:,.0f}".format(diff.old_unit_price) if diff.old_unit_price else '-' }}</td>
+                                <td class="text-end">{{ "{:,.0f}".format(diff.new_unit_price) if diff.new_unit_price else '-' }}</td>
+                                <td class="text-end text-{{ 'success' if diff.price_diff > 0 else 'danger' if diff.price_diff < 0 else 'muted' }}">
+                                    {{ "{:+,.0f}".format(diff.price_diff) if diff.price_diff else '0' }}
+                                </td>
+                                <td class="text-end fw-bold text-{{ 'success' if diff.cost_diff > 0 else 'danger' if diff.cost_diff < 0 else 'muted' }}">
+                                    {{ "{:+,.0f}".format(diff.cost_diff) if diff.cost_diff else '0' }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if not differences %}
+                <div class="text-center text-muted py-4">
+                    <i data-feather="check-circle" style="width: 48px; height: 48px;" class="text-success mb-3"></i>
+                    <p>두 BOM 간에 차이점이 없습니다.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 분석 저장 모달 -->
+<div class="modal fade" id="saveAnalysisModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">분석 결과 저장</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="saveAnalysisForm">
+                    <div class="mb-3">
+                        <label for="analysisName" class="form-label">분석명</label>
+                        <input type="text" class="form-control" id="analysisName" required
+                               placeholder="예: 2025년 1분기 BOM 변경분석">
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-text">
+                            이 분석 결과는 나중에 조회할 수 있도록 저장됩니다.
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+                <button type="button" class="btn btn-success" onclick="confirmSaveAnalysis()">
+                    <i data-feather="save" class="me-1"></i>저장
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/bom-compare.js') }}"></script>
+<script>
+// 변경사항 필터링
+function filterChanges(type) {
+    const rows = document.querySelectorAll('.change-row');
+    const buttons = document.querySelectorAll('.btn-group button');
+    
+    // 버튼 상태 업데이트
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // 행 필터링
+    rows.forEach(row => {
+        if (type === 'all') {
+            row.style.display = '';
+        } else if (type === 'changed') {
+            // 변경은 quantity_changed, price_changed 등을 포함
+            const changeType = row.dataset.changeType;
+            row.style.display = changeType.includes('changed') ? '' : 'none';
+        } else {
+            row.style.display = row.dataset.changeType === type ? '' : 'none';
+        }
+    });
+}
+
+// 분석 저장
+function saveAnalysis() {
+    {% if comparison_result %}
+    const modal = new bootstrap.Modal(document.getElementById('saveAnalysisModal'));
+    modal.show();
+    {% endif %}
+}
+
+function confirmSaveAnalysis() {
+    const analysisName = document.getElementById('analysisName').value.trim();
+    
+    if (!analysisName) {
+        alert('분석명을 입력해주세요.');
+        return;
+    }
+    
+    const data = {
+        analysis_name: analysisName,
+        old_bom_id: {{ comparison_result.old_bom.id if comparison_result else 'null' }},
+        new_bom_id: {{ comparison_result.new_bom.id if comparison_result else 'null' }},
+        total_old_cost: {{ comparison_result.stats.total_old_cost if comparison_result else 0 }},
+        total_new_cost: {{ comparison_result.stats.total_new_cost if comparison_result else 0 }},
+        cost_difference: {{ comparison_result.stats.cost_difference if comparison_result else 0 }},
+        added_items_count: {{ comparison_result.stats.added_items_count if comparison_result else 0 }},
+        deleted_items_count: {{ comparison_result.stats.deleted_items_count if comparison_result else 0 }},
+        changed_items_count: {{ comparison_result.stats.changed_items_count if comparison_result else 0 }},
+        differences: {{ comparison_result.differences | tojson if comparison_result else '[]' }}
+    };
+    
+    fetch('/save_analysis', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('saveAnalysisModal'));
+            modal.hide();
+            
+            alert('분석 결과가 저장되었습니다.');
+            window.location.href = '/history';
+        } else {
+            alert('저장 중 오류가 발생했습니다: ' + result.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('저장 중 오류가 발생했습니다.');
+    });
+}
+</script>
+{% endblock %}

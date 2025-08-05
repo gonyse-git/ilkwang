@@ -1,0 +1,186 @@
+from models import BOMItem, MaterialMaster
+
+class CostCalculator:
+    """원가 계산 및 BOM 비교 유틸리티"""
+    
+    def calculate_bom_cost(self, bom_upload):
+        """BOM의 총 원가 계산"""
+        bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).all()
+        
+        total_cost = 0
+        item_costs = {}
+        
+        for item in bom_items:
+            # 자재기준정보에서 단가 조회
+            material = MaterialMaster.query.filter_by(
+                material_code=item.material_code,
+                is_active=True
+            ).first()
+            
+            unit_price = item.unit_price
+            if unit_price is None and material:
+                unit_price = material.unit_price or 0
+            
+            if unit_price is None:
+                unit_price = 0
+            
+            item_cost = item.quantity * unit_price
+            item_costs[item.material_code] = {
+                'quantity': item.quantity,
+                'unit_price': unit_price,
+                'total_cost': item_cost,
+                'level': item.level,
+                'material_name': item.material_name
+            }
+            
+            # 최상위 레벨 (level 0 또는 1)만 총 원가에 포함
+            if item.level <= 1:
+                total_cost += item_cost
+        
+        return total_cost, item_costs
+    
+    def compare_boms(self, old_bom, new_bom):
+        """두 BOM 간의 차이점 분석"""
+        # 각 BOM의 원가 계산
+        old_total_cost, old_items = self.calculate_bom_cost(old_bom)
+        new_total_cost, new_items = self.calculate_bom_cost(new_bom)
+        
+        # 차이점 분석
+        differences = []
+        all_materials = set(old_items.keys()) | set(new_items.keys())
+        
+        for material_code in all_materials:
+            old_item = old_items.get(material_code)
+            new_item = new_items.get(material_code)
+            
+            if old_item and new_item:
+                # 수량 또는 단가 변경
+                quantity_changed = old_item['quantity'] != new_item['quantity']
+                price_changed = old_item['unit_price'] != new_item['unit_price']
+                
+                if quantity_changed or price_changed:
+                    change_type = []
+                    if quantity_changed:
+                        change_type.append('quantity_changed')
+                    if price_changed:
+                        change_type.append('price_changed')
+                    
+                    diff = {
+                        'material_code': material_code,
+                        'material_name': new_item['material_name'] or old_item['material_name'],
+                        'change_type': '_'.join(change_type),
+                        'level': new_item['level'],
+                        'old_quantity': old_item['quantity'],
+                        'old_unit_price': old_item['unit_price'],
+                        'old_total_cost': old_item['total_cost'],
+                        'new_quantity': new_item['quantity'],
+                        'new_unit_price': new_item['unit_price'],
+                        'new_total_cost': new_item['total_cost'],
+                        'quantity_diff': new_item['quantity'] - old_item['quantity'],
+                        'price_diff': new_item['unit_price'] - old_item['unit_price'],
+                        'cost_diff': new_item['total_cost'] - old_item['total_cost']
+                    }
+                    differences.append(diff)
+            
+            elif new_item and not old_item:
+                # 신규 추가
+                diff = {
+                    'material_code': material_code,
+                    'material_name': new_item['material_name'],
+                    'change_type': 'added',
+                    'level': new_item['level'],
+                    'old_quantity': 0,
+                    'old_unit_price': 0,
+                    'old_total_cost': 0,
+                    'new_quantity': new_item['quantity'],
+                    'new_unit_price': new_item['unit_price'],
+                    'new_total_cost': new_item['total_cost'],
+                    'quantity_diff': new_item['quantity'],
+                    'price_diff': new_item['unit_price'],
+                    'cost_diff': new_item['total_cost']
+                }
+                differences.append(diff)
+            
+            elif old_item and not new_item:
+                # 삭제
+                diff = {
+                    'material_code': material_code,
+                    'material_name': old_item['material_name'],
+                    'change_type': 'deleted',
+                    'level': old_item['level'],
+                    'old_quantity': old_item['quantity'],
+                    'old_unit_price': old_item['unit_price'],
+                    'old_total_cost': old_item['total_cost'],
+                    'new_quantity': 0,
+                    'new_unit_price': 0,
+                    'new_total_cost': 0,
+                    'quantity_diff': -old_item['quantity'],
+                    'price_diff': -old_item['unit_price'],
+                    'cost_diff': -old_item['total_cost']
+                }
+                differences.append(diff)
+        
+        # 통계 계산
+        stats = {
+            'total_old_cost': old_total_cost,
+            'total_new_cost': new_total_cost,
+            'cost_difference': new_total_cost - old_total_cost,
+            'cost_difference_percentage': ((new_total_cost - old_total_cost) / old_total_cost * 100) if old_total_cost > 0 else 0,
+            'added_items_count': len([d for d in differences if d['change_type'] == 'added']),
+            'deleted_items_count': len([d for d in differences if d['change_type'] == 'deleted']),
+            'changed_items_count': len([d for d in differences if 'changed' in d['change_type']])
+        }
+        
+        return {
+            'old_bom': old_bom,
+            'new_bom': new_bom,
+            'old_items': old_items,
+            'new_items': new_items,
+            'differences': differences,
+            'stats': stats
+        }
+    
+    def calculate_hierarchical_rollup(self, bom_items):
+        """계층적 원가 롤업 계산"""
+        # 레벨별로 정렬
+        sorted_items = sorted(bom_items, key=lambda x: (x.level, x.material_code))
+        
+        # 각 레벨별 원가 계산
+        level_costs = {}
+        
+        for item in sorted_items:
+            level = item.level
+            if level not in level_costs:
+                level_costs[level] = {}
+            
+            # 자재 단가 조회
+            material = MaterialMaster.query.filter_by(
+                material_code=item.material_code,
+                is_active=True
+            ).first()
+            
+            unit_price = item.unit_price or (material.unit_price if material else 0)
+            item_total_cost = item.quantity * unit_price
+            
+            level_costs[level][item.material_code] = {
+                'item': item,
+                'unit_price': unit_price,
+                'direct_cost': item_total_cost,
+                'total_cost': item_total_cost  # 하위 레벨 비용이 추가될 예정
+            }
+        
+        # 하위 레벨에서 상위 레벨로 비용 롤업
+        max_level = max(level_costs.keys()) if level_costs else 0
+        
+        for level in range(max_level, 0, -1):
+            current_level_items = level_costs.get(level, {})
+            
+            for material_code, cost_info in current_level_items.items():
+                parent_code = cost_info['item'].parent_code
+                
+                if parent_code and (level - 1) in level_costs:
+                    parent_level_items = level_costs[level - 1]
+                    if parent_code in parent_level_items:
+                        parent_level_items[parent_code]['total_cost'] += cost_info['total_cost']
+        
+        return level_costs

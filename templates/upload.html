@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}파일 업로드 - 일광대시보드{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="h3 mb-4">
+            <i data-feather="upload" class="me-2"></i>
+            파일 업로드
+        </h1>
+    </div>
+</div>
+
+<div class="row">
+    <!-- 자재기준정보 업로드 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i data-feather="package" class="me-2"></i>
+                    자재기준정보 업로드
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">
+                    자재코드, 자재명, 단가 등의 기준정보가 포함된 엑셀 파일을 업로드하세요.
+                </p>
+                
+                <form method="POST" enctype="multipart/form-data" id="materialUploadForm">
+                    <input type="hidden" name="upload_type" value="material">
+                    
+                    <div class="mb-3">
+                        <label for="materialFile" class="form-label">파일 선택</label>
+                        <input type="file" class="form-control" id="materialFile" name="file" 
+                               accept=".xlsx,.xls" required>
+                        <div class="form-text">
+                            지원 형식: .xlsx, .xls (최대 16MB)
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="alert alert-info">
+                            <strong>필수 컬럼:</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>자재코드 (material_code)</li>
+                                <li>자재명 (material_name)</li>
+                            </ul>
+                            <strong class="mt-2 d-block">선택 컬럼:</strong>
+                            <ul class="mb-0 mt-1">
+                                <li>단위 (unit)</li>
+                                <li>단가 (unit_price)</li>
+                                <li>공급업체 (supplier)</li>
+                                <li>카테고리 (category)</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i data-feather="upload" class="me-1"></i>
+                        자재정보 업로드
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- BOM 파일 업로드 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i data-feather="layers" class="me-2"></i>
+                    BOM 파일 업로드
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">
+                    계층구조가 포함된 BOM 엑셀 파일을 업로드하세요.
+                </p>
+                
+                <form method="POST" enctype="multipart/form-data" id="bomUploadForm">
+                    <input type="hidden" name="upload_type" value="bom">
+                    
+                    <div class="mb-3">
+                        <label for="bomFile" class="form-label">파일 선택</label>
+                        <input type="file" class="form-control" id="bomFile" name="file" 
+                               accept=".xlsx,.xls" required>
+                        <div class="form-text">
+                            지원 형식: .xlsx, .xls (최대 16MB)
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="bomType" class="form-label">BOM 유형</label>
+                        <select class="form-select" id="bomType" name="bom_type" required>
+                            <option value="old">Old BOM</option>
+                            <option value="new" selected>New BOM</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="description" class="form-label">설명 (선택사항)</label>
+                        <textarea class="form-control" id="description" name="description" rows="2" 
+                                  placeholder="BOM 파일에 대한 설명을 입력하세요..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="alert alert-info">
+                            <strong>필수 컬럼:</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>Level (계층 레벨)</li>
+                                <li>자재코드 (material_code)</li>
+                                <li>수량 (quantity)</li>
+                            </ul>
+                            <strong class="mt-2 d-block">선택 컬럼:</strong>
+                            <ul class="mb-0 mt-1">
+                                <li>자재명 (material_name)</li>
+                                <li>단위 (unit)</li>
+                                <li>단가 (unit_price)</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success">
+                        <i data-feather="upload" class="me-1"></i>
+                        BOM 파일 업로드
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 업로드 가이드 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="help-circle" class="me-2"></i>
+                    업로드 가이드
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-primary">자재기준정보 파일 예시</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>자재코드</th>
+                                        <th>자재명</th>
+                                        <th>단위</th>
+                                        <th>단가</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>MAT001</td>
+                                        <td>볼트 M6x20</td>
+                                        <td>EA</td>
+                                        <td>150</td>
+                                    </tr>
+                                    <tr>
+                                        <td>MAT002</td>
+                                        <td>너트 M6</td>
+                                        <td>EA</td>
+                                        <td>50</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6 class="text-success">BOM 파일 예시</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Level</th>
+                                        <th>자재코드</th>
+                                        <th>자재명</th>
+                                        <th>수량</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>PRD001</td>
+                                        <td>완제품A</td>
+                                        <td>1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>ASM001</td>
+                                        <td>조립품B</td>
+                                        <td>2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>MAT001</td>
+                                        <td>볼트 M6x20</td>
+                                        <td>4</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <div class="alert alert-warning">
+                            <strong>주의사항:</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>컬럼명은 한글 또는 영문으로 입력 가능합니다.</li>
+                                <li>BOM 파일의 Level은 0부터 시작하는 숫자여야 합니다.</li>
+                                <li>자재기준정보는 BOM 분석 전에 먼저 업로드해야 합니다.</li>
+                                <li>기존 자료와 동일한 자재코드가 있을 경우 덮어쓰기됩니다.</li>
+                                <li>파일 크기는 최대 16MB까지 지원됩니다.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 파일 업로드 폼 제출 시 로딩 상태 표시
+    const forms = document.querySelectorAll('form[enctype="multipart/form-data"]');
+    
+    forms.forEach(form => {
+        form.addEventListener('submit', function(e) {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>업로드 중...';
+            
+            // 30초 후 버튼 상태 복원 (타임아웃 방지)
+            setTimeout(() => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }, 30000);
+        });
+    });
+    
+    // 파일 선택 시 파일명 표시
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    
+    fileInputs.forEach(input => {
+        input.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // 파일 크기 체크 (16MB)
+                const maxSize = 16 * 1024 * 1024;
+                if (file.size > maxSize) {
+                    alert('파일 크기가 너무 큽니다. 16MB 이하의 파일을 선택해주세요.');
+                    e.target.value = '';
+                    return;
+                }
+                
+                // 파일 형식 체크
+                const allowedTypes = ['.xlsx', '.xls'];
+                const fileName = file.name.toLowerCase();
+                const isValidType = allowedTypes.some(type => fileName.endsWith(type));
+                
+                if (!isValidType) {
+                    alert('지원되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.');
+                    e.target.value = '';
+                    return;
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

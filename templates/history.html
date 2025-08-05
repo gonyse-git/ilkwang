@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}분석 이력 - 일광대시보드{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3">
+                <i data-feather="clock" class="me-2"></i>
+                분석 이력
+            </h1>
+            <a href="{{ url_for('compare') }}" class="btn btn-primary">
+                <i data-feather="plus" class="me-1"></i>새 분석
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if analyses.items %}
+<!-- 분석 이력 카드 목록 -->
+<div class="row">
+    {% for analysis in analyses.items %}
+    <div class="col-lg-6 col-xl-4 mb-4">
+        <div class="card analysis-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-start">
+                <div>
+                    <h6 class="card-title mb-1">{{ analysis.analysis_name }}</h6>
+                    <small class="text-muted">
+                        <i data-feather="calendar" class="me-1"></i>
+                        {{ analysis.analysis_date.strftime('%Y년 %m월 %d일 %H:%M') }}
+                    </small>
+                </div>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown">
+                        <i data-feather="more-horizontal"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li>
+                            <a class="dropdown-item" href="{{ url_for('view_analysis', analysis_id=analysis.id) }}">
+                                <i data-feather="eye" class="me-1"></i>상세 보기
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- BOM 파일 정보 -->
+                <div class="mb-3">
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="text-center p-2 bg-light rounded">
+                                <div class="small text-muted">Old BOM</div>
+                                <div class="small fw-bold" title="{{ analysis.old_bom.filename }}">
+                                    {{ analysis.old_bom.filename[:15] }}...
+                                </div>
+                                <div class="small text-muted">
+                                    {{ analysis.old_bom.upload_date.strftime('%m/%d') }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-center p-2 bg-light rounded">
+                                <div class="small text-muted">New BOM</div>
+                                <div class="small fw-bold" title="{{ analysis.new_bom.filename }}">
+                                    {{ analysis.new_bom.filename[:15] }}...
+                                </div>
+                                <div class="small text-muted">
+                                    {{ analysis.new_bom.upload_date.strftime('%m/%d') }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 원가 분석 결과 -->
+                {% if analysis.total_old_cost is not none and analysis.total_new_cost is not none %}
+                <div class="mb-3">
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <div class="small text-muted">이전 원가</div>
+                            <div class="fw-bold">{{ "{:,.0f}".format(analysis.total_old_cost) }}</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted">현재 원가</div>
+                            <div class="fw-bold">{{ "{:,.0f}".format(analysis.total_new_cost) }}</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted">차이</div>
+                            <div class="fw-bold text-{{ 'success' if analysis.cost_difference >= 0 else 'danger' }}">
+                                {{ "{:+,.0f}".format(analysis.cost_difference) }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if analysis.cost_difference != 0 %}
+                    <div class="mt-2">
+                        <div class="progress" style="height: 6px;">
+                            {% set percentage = ((analysis.cost_difference / analysis.total_old_cost) * 100) if analysis.total_old_cost > 0 else 0 %}
+                            <div class="progress-bar bg-{{ 'success' if analysis.cost_difference >= 0 else 'danger' }}" 
+                                 style="width: {{ min(abs(percentage), 100) }}%"></div>
+                        </div>
+                        <div class="text-center small text-muted mt-1">
+                            {{ "{:+.1f}".format(percentage) }}%
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+                
+                <!-- 변경 사항 요약 -->
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="small">
+                            <i data-feather="plus-circle" class="text-success me-1"></i>
+                            <span class="text-success">{{ analysis.added_items_count }}</span>
+                        </div>
+                        <div class="small text-muted">신규</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="small">
+                            <i data-feather="minus-circle" class="text-danger me-1"></i>
+                            <span class="text-danger">{{ analysis.deleted_items_count }}</span>
+                        </div>
+                        <div class="small text-muted">삭제</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="small">
+                            <i data-feather="edit" class="text-warning me-1"></i>
+                            <span class="text-warning">{{ analysis.changed_items_count }}</span>
+                        </div>
+                        <div class="small text-muted">변경</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer">
+                <div class="d-grid">
+                    <a href="{{ url_for('view_analysis', analysis_id=analysis.id) }}" 
+                       class="btn btn-outline-primary btn-sm">
+                        <i data-feather="eye" class="me-1"></i>상세 보기
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 페이지네이션 -->
+{% if analyses.pages > 1 %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="분석 이력 페이지네이션">
+            <ul class="pagination justify-content-center">
+                <!-- 이전 페이지 -->
+                {% if analyses.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('history', page=analyses.prev_num) }}">
+                        <i data-feather="chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">
+                        <i data-feather="chevron-left"></i>
+                    </span>
+                </li>
+                {% endif %}
+                
+                <!-- 페이지 번호 -->
+                {% for page_num in analyses.iter_pages() %}
+                    {% if page_num %}
+                        {% if page_num != analyses.page %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('history', page=page_num) }}">
+                                {{ page_num }}
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ page_num }}</span>
+                        </li>
+                        {% endif %}
+                    {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">…</span>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- 다음 페이지 -->
+                {% if analyses.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('history', page=analyses.next_num) }}">
+                        <i data-feather="chevron-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">
+                        <i data-feather="chevron-right"></i>
+                    </span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        
+        <!-- 페이지 정보 -->
+        <div class="text-center text-muted">
+            {{ analyses.total }}개 중 {{ ((analyses.page - 1) * analyses.per_page + 1) }}-{{ min(analyses.page * analyses.per_page, analyses.total) }}개 표시
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<!-- 분석 이력이 없는 경우 -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i data-feather="search" style="width: 64px; height: 64px;" class="text-muted mb-3"></i>
+                <h4 class="text-muted">분석 이력이 없습니다</h4>
+                <p class="text-muted mb-4">
+                    아직 수행된 BOM 비교분석이 없습니다.<br>
+                    첫 번째 분석을 시작해보세요.
+                </p>
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                        <i data-feather="upload" class="me-1"></i>파일 업로드
+                    </a>
+                    <a href="{{ url_for('compare') }}" class="btn btn-success">
+                        <i data-feather="git-compare" class="me-1"></i>BOM 비교
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 검색 및 필터링 (향후 확장용) -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i data-feather="filter" class="me-2"></i>
+                    분석 통계
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <div class="h4 text-primary">{{ analyses.total }}</div>
+                            <div class="text-muted small">총 분석 수</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <div class="h4 text-success">
+                                {{ analyses.items | selectattr('cost_difference', 'ge', 0) | list | length }}
+                            </div>
+                            <div class="text-muted small">원가 증가</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <div class="h4 text-danger">
+                                {{ analyses.items | selectattr('cost_difference', 'lt', 0) | list | length }}
+                            </div>
+                            <div class="text-muted small">원가 감소</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <div class="h4 text-info">
+                                {% if analyses.items %}
+                                {{ "%.1f" | format((analyses.items | map(attribute='added_items_count') | sum + analyses.items | map(attribute='deleted_items_count') | sum + analyses.items | map(attribute='changed_items_count') | sum) / analyses.items | length) }}
+                                {% else %}
+                                0
+                                {% endif %}
+                            </div>
+                            <div class="text-muted small">평균 변경 수</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.analysis-card {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.analysis-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.progress {
+    background-color: #e9ecef;
+}
+
+.card-footer {
+    background-color: rgba(0, 0, 0, 0.03);
+    border-top: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+.page-link {
+    color: #0d6efd;
+}
+
+.page-item.active .page-link {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+</style>
+{% endblock %}

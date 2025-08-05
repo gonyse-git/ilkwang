@@ -1,0 +1,363 @@
+import os
+from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app
+from flask_login import login_user, logout_user, login_required, current_user
+from werkzeug.utils import secure_filename
+from app import app, db
+from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference
+from utils.excel_handler import ExcelHandler
+from utils.bom_parser import BOMParser
+from utils.cost_calculator import CostCalculator
+
+# 허용된 파일 확장자
+ALLOWED_EXTENSIONS = {'xlsx', 'xls'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route('/')
+def index():
+    """메인 페이지"""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    return render_template('index.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """로그인 페이지"""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        if not username or not password:
+            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
+            return render_template('login.html')
+        
+        user = User.query.filter_by(username=username).first()
+        
+        if user and user.check_password(password) and user.is_active:
+            login_user(user, remember=True)
+            next_page = request.args.get('next')
+            flash(f'{user.username}님, 환영합니다!', 'success')
+            return redirect(next_page) if next_page else redirect(url_for('dashboard'))
+        else:
+            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+    
+    return render_template('login.html')
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    """회원가입 페이지"""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+        
+        # 유효성 검증
+        if not all([username, email, password, confirm_password]):
+            flash('모든 필드를 입력해주세요.', 'error')
+            return render_template('login.html')
+        
+        if password != confirm_password:
+            flash('비밀번호가 일치하지 않습니다.', 'error')
+            return render_template('login.html')
+        
+        # 중복 검사
+        if User.query.filter_by(username=username).first():
+            flash('이미 존재하는 사용자명입니다.', 'error')
+            return render_template('login.html')
+        
+        if User.query.filter_by(email=email).first():
+            flash('이미 존재하는 이메일입니다.', 'error')
+            return render_template('login.html')
+        
+        # 새 사용자 생성
+        user = User(username=username, email=email)
+        user.set_password(password)
+        
+        # 첫 번째 사용자는 관리자로 설정
+        if User.query.count() == 0:
+            user.role = 'admin'
+        
+        db.session.add(user)
+        db.session.commit()
+        
+        flash('회원가입이 완료되었습니다. 로그인해주세요.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('login.html')
+
+@app.route('/logout')
+@login_required
+def logout():
+    """로그아웃"""
+    logout_user()
+    flash('로그아웃되었습니다.', 'info')
+    return redirect(url_for('index'))
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    """대시보드"""
+    # 최근 업로드된 BOM 파일들
+    recent_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).limit(5).all()
+    
+    # 최근 분석 결과들
+    recent_analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).order_by(BOMAnalysis.analysis_date.desc()).limit(5).all()
+    
+    # 통계 정보
+    stats = {
+        'total_uploads': BOMUpload.query.filter_by(uploaded_by=current_user.id).count(),
+        'total_analyses': BOMAnalysis.query.filter_by(analyzed_by=current_user.id).count(),
+        'total_materials': MaterialMaster.query.filter_by(uploaded_by=current_user.id).count()
+    }
+    
+    return render_template('dashboard.html', 
+                         recent_uploads=recent_uploads, 
+                         recent_analyses=recent_analyses,
+                         stats=stats)
+
+@app.route('/upload', methods=['GET', 'POST'])
+@login_required
+def upload():
+    """파일 업로드 페이지"""
+    if request.method == 'POST':
+        upload_type = request.form.get('upload_type')
+        
+        if upload_type == 'material':
+            return handle_material_upload()
+        elif upload_type == 'bom':
+            return handle_bom_upload()
+    
+    return render_template('upload.html')
+
+def handle_material_upload():
+    """자재기준정보 업로드 처리"""
+    if 'file' not in request.files:
+        flash('파일을 선택해주세요.', 'error')
+        return redirect(request.url)
+    
+    file = request.files['file']
+    if file.filename == '':
+        flash('파일을 선택해주세요.', 'error')
+        return redirect(request.url)
+    
+    if file and allowed_file(file.filename):
+        try:
+            # 엑셀 파일 처리
+            excel_handler = ExcelHandler()
+            material_data = excel_handler.process_material_master(file)
+            
+            # 기존 데이터 비활성화
+            MaterialMaster.query.filter_by(uploaded_by=current_user.id).update({'is_active': False})
+            
+            # 새 데이터 저장
+            for row in material_data:
+                material = MaterialMaster(
+                    material_code=row['material_code'],
+                    material_name=row['material_name'],
+                    unit=row.get('unit'),
+                    unit_price=row.get('unit_price'),
+                    supplier=row.get('supplier'),
+                    category=row.get('category'),
+                    uploaded_by=current_user.id
+                )
+                db.session.add(material)
+            
+            db.session.commit()
+            flash(f'자재기준정보 {len(material_data)}건이 업로드되었습니다.', 'success')
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'파일 처리 중 오류가 발생했습니다: {str(e)}', 'error')
+    else:
+        flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
+    
+    return redirect(url_for('upload'))
+
+def handle_bom_upload():
+    """BOM 파일 업로드 처리"""
+    if 'file' not in request.files:
+        flash('파일을 선택해주세요.', 'error')
+        return redirect(request.url)
+    
+    file = request.files['file']
+    description = request.form.get('description', '')
+    bom_type = request.form.get('bom_type', 'new')
+    
+    if file.filename == '':
+        flash('파일을 선택해주세요.', 'error')
+        return redirect(request.url)
+    
+    if file and allowed_file(file.filename):
+        try:
+            # 파일 저장
+            filename = secure_filename(file.filename)
+            file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+            file.save(file_path)
+            
+            # BOM 업로드 기록 생성
+            bom_upload = BOMUpload(
+                filename=filename,
+                file_path=file_path,
+                uploaded_by=current_user.id,
+                description=description,
+                bom_type=bom_type
+            )
+            db.session.add(bom_upload)
+            db.session.commit()
+            
+            # BOM 파일 파싱
+            bom_parser = BOMParser()
+            bom_items = bom_parser.parse_bom_file(file_path)
+            
+            # BOM 항목들 저장
+            for item_data in bom_items:
+                bom_item = BOMItem(
+                    upload_id=bom_upload.id,
+                    level=item_data['level'],
+                    parent_code=item_data.get('parent_code'),
+                    material_code=item_data['material_code'],
+                    material_name=item_data.get('material_name'),
+                    quantity=item_data['quantity'],
+                    unit=item_data.get('unit'),
+                    unit_price=item_data.get('unit_price'),
+                    total_cost=item_data.get('total_cost')
+                )
+                db.session.add(bom_item)
+            
+            db.session.commit()
+            flash(f'BOM 파일이 업로드되었습니다. ({len(bom_items)}개 항목)', 'success')
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'파일 처리 중 오류가 발생했습니다: {str(e)}', 'error')
+    else:
+        flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
+    
+    return redirect(url_for('upload'))
+
+@app.route('/compare')
+@login_required
+def compare():
+    """BOM 비교 페이지"""
+    # 사용자의 BOM 업로드 목록 조회
+    bom_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).all()
+    
+    old_bom_id = request.args.get('old_bom_id', type=int)
+    new_bom_id = request.args.get('new_bom_id', type=int)
+    
+    comparison_result = None
+    
+    if old_bom_id and new_bom_id:
+        # BOM 비교 실행
+        old_bom = BOMUpload.query.get_or_404(old_bom_id)
+        new_bom = BOMUpload.query.get_or_404(new_bom_id)
+        
+        # 권한 확인
+        if old_bom.uploaded_by != current_user.id or new_bom.uploaded_by != current_user.id:
+            flash('권한이 없습니다.', 'error')
+            return redirect(url_for('compare'))
+        
+        # 비교 실행
+        cost_calculator = CostCalculator()
+        comparison_result = cost_calculator.compare_boms(old_bom, new_bom)
+    
+    return render_template('compare.html', 
+                         bom_uploads=bom_uploads, 
+                         comparison_result=comparison_result,
+                         old_bom_id=old_bom_id,
+                         new_bom_id=new_bom_id)
+
+@app.route('/save_analysis', methods=['POST'])
+@login_required
+def save_analysis():
+    """분석 결과 저장"""
+    data = request.get_json()
+    
+    try:
+        analysis = BOMAnalysis(
+            analysis_name=data['analysis_name'],
+            old_bom_id=data['old_bom_id'],
+            new_bom_id=data['new_bom_id'],
+            analyzed_by=current_user.id,
+            total_old_cost=data.get('total_old_cost', 0),
+            total_new_cost=data.get('total_new_cost', 0),
+            cost_difference=data.get('cost_difference', 0),
+            added_items_count=data.get('added_items_count', 0),
+            deleted_items_count=data.get('deleted_items_count', 0),
+            changed_items_count=data.get('changed_items_count', 0)
+        )
+        
+        db.session.add(analysis)
+        db.session.commit()
+        
+        # 차이점 상세 정보 저장
+        if 'differences' in data:
+            for diff_data in data['differences']:
+                difference = BOMDifference(
+                    analysis_id=analysis.id,
+                    material_code=diff_data['material_code'],
+                    material_name=diff_data.get('material_name'),
+                    change_type=diff_data['change_type'],
+                    level=diff_data.get('level'),
+                    old_quantity=diff_data.get('old_quantity'),
+                    old_unit_price=diff_data.get('old_unit_price'),
+                    old_total_cost=diff_data.get('old_total_cost'),
+                    new_quantity=diff_data.get('new_quantity'),
+                    new_unit_price=diff_data.get('new_unit_price'),
+                    new_total_cost=diff_data.get('new_total_cost'),
+                    quantity_diff=diff_data.get('quantity_diff'),
+                    price_diff=diff_data.get('price_diff'),
+                    cost_diff=diff_data.get('cost_diff')
+                )
+                db.session.add(difference)
+        
+        db.session.commit()
+        
+        return jsonify({'success': True, 'analysis_id': analysis.id})
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/history')
+@login_required
+def history():
+    """분석 이력 페이지"""
+    page = request.args.get('page', 1, type=int)
+    analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id)\
+                               .order_by(BOMAnalysis.analysis_date.desc())\
+                               .paginate(page=page, per_page=10, error_out=False)
+    
+    return render_template('history.html', analyses=analyses)
+
+@app.route('/analysis/<int:analysis_id>')
+@login_required
+def view_analysis(analysis_id):
+    """분석 결과 상세 보기"""
+    analysis = BOMAnalysis.query.get_or_404(analysis_id)
+    
+    # 권한 확인
+    if analysis.analyzed_by != current_user.id:
+        flash('권한이 없습니다.', 'error')
+        return redirect(url_for('history'))
+    
+    return render_template('compare.html', 
+                         analysis=analysis,
+                         view_mode=True)
+
+@app.errorhandler(404)
+def not_found_error(error):
+    return render_template('404.html'), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    db.session.rollback()
+    return render_template('500.html'), 500
