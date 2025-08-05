@@ -169,19 +169,25 @@ def material_master():
     if request.method == 'POST':
         return handle_material_upload()
     
-    # 최신 업로드 시간 조회
+    # 현재 활성화된 자재기준정보 조회 (가장 최근 상태)
+    materials = MaterialMaster.query.filter_by(
+        uploaded_by=current_user.id,
+        active=True
+    ).order_by(MaterialMaster.material_code).all()
+    
+    # 최근 업로드에서 삭제된 항목도 포함 (변경사항 표시용)
     latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).filter_by(
         uploaded_by=current_user.id
     ).scalar()
     
     if latest_upload:
-        # 최신 업로드 시점의 모든 항목 조회 (활성 항목 + 최신 업로드의 삭제 항목)
-        materials = MaterialMaster.query.filter_by(
+        deleted_materials = MaterialMaster.query.filter_by(
             uploaded_by=current_user.id,
-            upload_date=latest_upload
-        ).order_by(MaterialMaster.material_code).all()
-    else:
-        materials = []
+            upload_date=latest_upload,
+            change_type='deleted',
+            active=False
+        ).all()
+        materials.extend(deleted_materials)
     
     return render_template('material_master.html', materials=materials)
 
