@@ -4,6 +4,30 @@
 
 일광대시보드 is a web-based BOM (Bill of Materials) comparison and analysis system designed for manufacturing cost tracking and management. The application enables users to upload Excel-based BOM files, analyze material costs, and perform comparative analysis between different BOM versions to track cost changes over time.
 
+## Recent Changes (August 5, 2025)
+
+### Hierarchical Cost Calculation Implementation
+- **Complete rewrite of cost calculation logic**: Implemented 4-stage hierarchical cost calculation system
+- **Stage 1**: Material master lookup for unit price
+- **Stage 2**: Price × Quantity calculation for each item
+- **Stage 3**: Roll-up accumulation from bottom level to top level
+- **Stage 4**: BOM-specified price override rule (if total_cost is specified in original BOM, it takes priority)
+- **Level-based calculation**: Proper handling of hierarchical BOM structure with level-based roll-up
+- **Testing confirmed**: Old BOM 1,478,000원 → New BOM 1,247,000원 (231,000원 cost reduction)
+
+### BOM File Management Features
+- **File deletion functionality**: Added delete buttons to uploaded BOM file list
+- **Comprehensive deletion**: Removes BOM items, related analysis results, and analysis differences
+- **User permission check**: Only file owners can delete their uploads
+- **Confirmation dialog**: Warning about irreversible deletion with related data cleanup
+- **AJAX implementation**: Smooth deletion with page refresh
+
+### UI Improvements
+- **Material master list enhancement**: Added sequential item number column (번호) 
+- **Table layout optimization**: Adjusted column widths for better readability
+- **Template error fixes**: Resolved undefined variable errors in comparison templates
+- **Navigation fixes**: Corrected broken URL references in history template
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -28,15 +52,21 @@ Preferred communication style: Simple, everyday language.
 - **Connection Pooling**: Configured with pool recycling and pre-ping for reliability
 - **Models**: 
   - User management with role-based permissions
-  - Material master data for cost lookup
-  - BOM upload tracking and version management
+  - Material master data for cost lookup with change tracking
+  - BOM upload tracking and version management with deletion support
   - Analysis results storage with hierarchical difference tracking
+  - BOM items with level-based structure for hierarchical calculations
 
 ### Core Business Logic
 - **BOM Parser**: Intelligent Excel column mapping with multiple naming convention support
-- **Cost Calculator**: Hierarchical cost calculation with material master integration
+- **Cost Calculator**: 4-stage hierarchical cost calculation system with level-based roll-up:
+  - Stage 1: Material master lookup for pricing
+  - Stage 2: Price × Quantity calculation
+  - Stage 3: Bottom-up level roll-up accumulation
+  - Stage 4: BOM-specified price override priority
 - **Comparison Engine**: Advanced BOM difference detection with quantity and cost change tracking
 - **Data Validation**: Multi-level validation for uploaded files and data integrity
+- **File Management**: Comprehensive BOM file deletion with related data cleanup
 
 ### Security & Configuration
 - **Environment Variables**: Secure configuration for database URLs and session secrets
