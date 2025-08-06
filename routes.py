@@ -50,11 +50,20 @@ def login():
             app.logger.debug(f'Password check result: {password_check}')
             
             if password_check and user.active:
-                login_user(user, remember=True)
+                # 강제로 세션 설정
+                session.clear()  # 기존 세션 정리
+                login_user(user, remember=True, force=True)
                 session.permanent = True
+                session['user_id'] = user.id
+                session['username'] = user.username
+                
                 next_page = request.args.get('next')
                 flash(f'{user.username}님, 환영합니다!', 'success')
-                app.logger.debug(f'Login successful for user: {username}, redirecting to: {next_page or "dashboard"}')
+                app.logger.debug(f'Login successful for user: {username}, session set, redirecting to: {next_page or "dashboard"}')
+                
+                # 세션 상태 확인
+                app.logger.debug(f'Session after login: {dict(session)}')
+                
                 return redirect(next_page) if next_page else redirect(url_for('dashboard'))
             else:
                 flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
@@ -64,6 +73,54 @@ def login():
             app.logger.debug(f'Login failed: User not found - {username}')
     
     return render_template('login.html')
+
+@app.route('/debug_login', methods=['GET', 'POST'])
+def debug_login():
+    """디버그 로그인 페이지"""
+    if current_user.is_authenticated:
+        app.logger.debug(f'User already authenticated in debug_login: {current_user.username}')
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        app.logger.debug(f'Debug login attempt - Username: {username}, Password length: {len(password) if password else 0}')
+        app.logger.debug(f'Request headers: {dict(request.headers)}')
+        app.logger.debug(f'Request cookies: {dict(request.cookies)}')
+        
+        if not username or not password:
+            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
+            return render_template('debug_login.html')
+        
+        user = User.query.filter_by(username=username).first()
+        app.logger.debug(f'User lookup result: {user is not None}')
+        
+        if user:
+            app.logger.debug(f'User found - ID: {user.id}, Active: {user.active}')
+            password_check = user.check_password(password)
+            app.logger.debug(f'Password check result: {password_check}')
+            
+            if password_check and user.active:
+                # 강제 로그인
+                session.clear()
+                login_user(user, remember=True, force=True)
+                session.permanent = True
+                session['debug_login'] = True
+                
+                flash(f'디버그 로그인 성공: {user.username}님!', 'success')
+                app.logger.debug(f'Debug login successful for user: {username}')
+                app.logger.debug(f'Session after debug login: {dict(session)}')
+                
+                return redirect(url_for('dashboard'))
+            else:
+                flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+                app.logger.debug(f'Debug login failed for user: {username}')
+        else:
+            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+            app.logger.debug(f'Debug login failed: User not found - {username}')
+    
+    return render_template('debug_login.html')
 
 @app.route('/simple_login', methods=['GET', 'POST'])
 def simple_login():

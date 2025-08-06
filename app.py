@@ -31,10 +31,12 @@ app.config['UPLOAD_FOLDER'] = 'uploads'
 
 # Session configuration
 app.config['SESSION_COOKIE_SECURE'] = False  # Allow HTTP in development
-app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-app.config['SESSION_COOKIE_NAME'] = 'ilgwang_session'
+app.config['SESSION_COOKIE_HTTPONLY'] = False  # Allow JavaScript access for debugging
+app.config['SESSION_COOKIE_SAMESITE'] = None  # More permissive for development
+app.config['SESSION_COOKIE_NAME'] = 'session'  # Use default session name
 app.config['PERMANENT_SESSION_LIFETIME'] = 86400  # 24 hours
+app.config['REMEMBER_COOKIE_SECURE'] = False  # Allow HTTP remember cookies
+app.config['REMEMBER_COOKIE_HTTPONLY'] = False  # Allow JavaScript access for debugging
 
 # Initialize extensions
 db = SQLAlchemy(model_class=Base)

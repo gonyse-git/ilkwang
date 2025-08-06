@@ -55,6 +55,16 @@
                                 ID: admin / PW: admin123
                             </small>
                         </div>
+                        
+                        <!-- 디버그 로그인 링크 -->
+                        <div class="mt-3">
+                            <a href="{{ url_for('debug_login') }}" class="btn btn-outline-warning btn-sm">
+                                <i data-feather="bug" class="me-1"></i>디버그 로그인
+                            </a>
+                            <a href="{{ url_for('simple_login') }}" class="btn btn-outline-info btn-sm">
+                                <i data-feather="zap" class="me-1"></i>간단 로그인
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>
