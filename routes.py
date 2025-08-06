@@ -18,8 +18,8 @@ def allowed_file(filename):
 def index():
     """메인 페이지 - 바로 로그인 화면으로 리다이렉트"""
     if current_user.is_authenticated:
-        # 로그인한 사용자는 BOM 비교 화면으로
-        return redirect(url_for('compare'))
+        # 로그인한 사용자는 대시보드로
+        return redirect(url_for('dashboard'))
     # 로그인하지 않은 사용자는 로그인 화면으로
     return redirect(url_for('login'))
 
@@ -30,7 +30,7 @@ def login():
     
     if current_user.is_authenticated:
         app.logger.debug(f'User already authenticated: {current_user.username}')
-        return redirect(url_for('compare'))
+        return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
         username = request.form.get('username')
@@ -55,9 +55,12 @@ def login():
             if password_check:
                 login_user(user, remember=True)
                 session.permanent = True
+                session['logged_in'] = True
+                session['user_id'] = user.id
                 flash(f'{user.name}님, 환영합니다!', 'success')
                 app.logger.debug(f'Login successful for: {username}, redirecting to compare')
-                return redirect(url_for('compare'))
+                print(f"로그인 성공: {username} -> {user.name}")
+                return redirect(url_for('dashboard'))
             else:
                 flash('잘못된 비밀번호입니다.', 'error')
                 app.logger.debug(f'Login failed: Wrong password for {username}')
@@ -66,7 +69,12 @@ def login():
             app.logger.debug(f'Login failed: User not found - {username}')
     
     app.logger.debug('Rendering login template')
-    return render_template('basic_login.html')
+    return render_template('ultra_simple_login.html')
+
+@app.route('/direct_login')
+def direct_login():
+    """직접 로그인 테스트 페이지"""
+    return render_template('direct_login.html')
 
 @app.route('/simple_test_login', methods=['GET', 'POST'])
 def simple_test_login():
@@ -86,6 +94,12 @@ def simple_test_login():
             flash('로그인 실패!', 'error')
     
     return render_template('simple_login_test.html')
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    """대시보드 - 로그인 후 메인 페이지"""
+    return render_template('dashboard.html')
 
 @app.route('/debug_login', methods=['GET', 'POST'])
 def debug_login():
@@ -249,15 +263,14 @@ def user_management():
                 return redirect(url_for('user_management'))
             
             # 새 사용자 생성
-            user = User(
-                name=name,
-                username=username,
-                department=department,
-                email=email,
-                phone=phone,
-                upload_permission=upload_permission,
-                view_permission=view_permission
-            )
+            user = User()
+            user.name = name
+            user.username = username
+            user.department = department
+            user.email = email
+            user.phone = phone
+            user.upload_permission = upload_permission
+            user.view_permission = view_permission
             user.set_password(password)
             
             # 첫 번째 사용자는 관리자로 설정

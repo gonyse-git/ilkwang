@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>직접 로그인</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>직접 로그인 테스트</h1>
+    
+    <div id="messages"></div>
+    
+    <form id="loginForm">
+        <p>
+            <label>아이디:</label><br>
+            <input type="text" id="username" value="admin" required>
+        </p>
+        <p>
+            <label>비밀번호:</label><br>
+            <input type="password" id="password" value="admin123" required>
+        </p>
+        <p>
+            <button type="button" onclick="directLogin()">직접 로그인</button>
+        </p>
+    </form>
+    
+    <script>
+        function directLogin() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            console.log('직접 로그인 시도:', username);
+            
+            // FormData 사용
+            const formData = new FormData();
+            formData.append('username', username);
+            formData.append('password', password);
+            
+            fetch('/login', {
+                method: 'POST',
+                body: formData,
+                credentials: 'include'  // 쿠키 포함
+            })
+            .then(response => {
+                console.log('응답 상태:', response.status);
+                console.log('응답 헤더:', response.headers);
+                
+                if (response.redirected) {
+                    console.log('리다이렉트됨:', response.url);
+                    window.location.href = response.url;
+                } else {
+                    return response.text();
+                }
+            })
+            .then(text => {
+                if (text) {
+                    console.log('응답 내용:', text);
+                    document.getElementById('messages').innerHTML = '<p style="color: red;">로그인 실패</p>';
+                }
+            })
+            .catch(error => {
+                console.error('오류:', error);
+                document.getElementById('messages').innerHTML = '<p style="color: red;">오류 발생: ' + error.message + '</p>';
+            });
+        }
+    </script>
+</body>
+</html>

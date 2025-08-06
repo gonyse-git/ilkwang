@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>로그인</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>일광대시보드 로그인</h1>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <p style="color: red;">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+    
+    <form method="POST">
+        <p>
+            <label>아이디:</label><br>
+            <input type="text" name="username" value="admin" required>
+        </p>
+        <p>
+            <label>비밀번호:</label><br>
+            <input type="password" name="password" value="admin123" required>
+        </p>
+        <p>
+            <input type="submit" value="로그인">
+        </p>
+    </form>
+    
+    <p>
+        <a href="/user_management">사용자 관리</a> | 
+        <a href="/direct_login">직접 로그인 테스트</a>
+    </p>
+    
+    <script>
+        console.log('Ultra simple login loaded');
+    </script>
+</body>
+</html>
