@@ -13,7 +13,7 @@ class CostCalculator:
         item_costs = {}  # 모든 자재의 정보 (표시용)
         parent_child_map = {}  # parent-child 관계
         
-        # 모든 자재 정보 수집 및 삭제된 자재 검증
+        # 모든 자재 정보 수집 및 삭제된 자재 검증 강화
         missing_materials = []
         for item in bom_items:
             material = MaterialMaster.query.filter_by(
@@ -21,8 +21,10 @@ class CostCalculator:
                 active=True
             ).first()
             
-            # 자재기준정보에서 삭제된 자재 체크
-            if not material and item.unit_price is None:
+            # 자재기준정보에서 삭제된 자재 체크 강화
+            # 1. active=True인 자재기준정보가 없으면 삭제된 자재로 판단
+            # 2. BOM에 단가가 없고 자재기준정보도 없으면 반드시 오류
+            if not material:
                 missing_materials.append({
                     'material_code': item.material_code,
                     'material_name': item.material_name,
@@ -30,11 +32,11 @@ class CostCalculator:
                 })
                 continue
             
-            unit_price = item.unit_price
-            if unit_price is None and material:
-                unit_price = material.unit_price or 0
-            if unit_price is None:
-                unit_price = 0
+            # 자재기준정보에서 단가 우선 적용
+            unit_price = material.unit_price or 0
+            # BOM 지정 단가가 있으면 우선 적용 (단, 자재기준정보가 있는 경우만)
+            if item.unit_price is not None:
+                unit_price = item.unit_price
             
             calculated_cost = item.quantity * unit_price
             
@@ -181,8 +183,9 @@ class CostCalculator:
                 active=True
             ).first()
             
-            # 자재기준정보에서 삭제된 자재 체크
-            if not material and new_item.unit_price is None:
+            # 자재기준정보에서 삭제된 자재 체크 강화
+            # active=True인 자재기준정보가 없으면 삭제된 자재로 판단
+            if not material:
                 missing_materials_new.append({
                     'material_code': new_item.material_code,
                     'material_name': new_item.material_name,
