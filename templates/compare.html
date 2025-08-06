@@ -352,8 +352,21 @@
                                     <span class="badge bg-secondary">{{ diff.change_type }}</span>
                                     {% endif %}
                                 </td>
-                                <td>{{ diff.level or '' }}</td>
-                                <td class="font-monospace">{{ diff.material_code }}</td>
+                                <td>
+                                    {% if diff.level %}
+                                        <span class="badge bg-light text-dark">L{{ diff.level }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="font-monospace">
+                                    {% if diff.level and diff.level > 1 %}
+                                        <span class="text-muted" style="font-family: 'Courier New', monospace;">
+                                            {% for i in range(diff.level - 1) %}├─{% endfor %} 
+                                        </span>
+                                    {% endif %}
+                                    <span class="{% if diff.level == 1 %}fw-bold text-primary{% elif diff.level == 2 %}text-info{% else %}text-dark{% endif %}">
+                                        {{ diff.material_code }}
+                                    </span>
+                                </td>
                                 <td>{{ diff.material_name or '' }}</td>
                                 <td class="text-end">{{ "{:,.2f}".format(diff.old_quantity) if diff.old_quantity else '-' }}</td>
                                 <td class="text-end">{{ "{:,.2f}".format(diff.new_quantity) if diff.new_quantity else '-' }}</td>
