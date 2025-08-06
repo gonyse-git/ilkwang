@@ -332,6 +332,7 @@
                                 <th>Old 단가</th>
                                 <th>New 단가</th>
                                 <th>단가 차이</th>
+                                <th>합계금액</th>
                                 <th>원가 차이</th>
                             </tr>
                         </thead>
@@ -387,6 +388,13 @@
                                 </td>
                                 <td class="text-end text-{{ 'success' if diff.price_diff > 0 else 'danger' if diff.price_diff < 0 else 'muted' }}">
                                     {{ "{:+,.0f}".format(diff.price_diff) if diff.price_diff else '0' }}
+                                </td>
+                                <td class="text-end">
+                                    {% if diff.change_type == 'deleted' %}
+                                        <span class="text-danger">{{ "{:,.0f}".format(diff.old_total_cost) if diff.old_total_cost else '-' }}</span>
+                                    {% else %}
+                                        {{ "{:,.0f}".format(diff.new_total_cost) if diff.new_total_cost else '-' }}
+                                    {% endif %}
                                 </td>
                                 <td class="text-end fw-bold text-{{ 'success' if diff.cost_diff > 0 else 'danger' if diff.cost_diff < 0 else 'muted' }}">
                                     {{ "{:+,.0f}".format(diff.cost_diff) if diff.cost_diff else '0' }}
