@@ -361,7 +361,13 @@
                                     {{ "{:+,.2f}".format(diff.quantity_diff) if diff.quantity_diff else '0' }}
                                 </td>
                                 <td class="text-end">{{ "{:,.0f}".format(diff.old_unit_price) if diff.old_unit_price else '-' }}</td>
-                                <td class="text-end">{{ "{:,.0f}".format(diff.new_unit_price) if diff.new_unit_price else '-' }}</td>
+                                <td class="text-end">
+                                    {% if diff.change_type == 'added' and diff.new_unit_price == 0 and diff.new_total_cost > 0 %}
+                                        <span class="text-muted small">롤업</span>
+                                    {% else %}
+                                        {{ "{:,.0f}".format(diff.new_unit_price) if diff.new_unit_price else '-' }}
+                                    {% endif %}
+                                </td>
                                 <td class="text-end text-{{ 'success' if diff.price_diff > 0 else 'danger' if diff.price_diff < 0 else 'muted' }}">
                                     {{ "{:+,.0f}".format(diff.price_diff) if diff.price_diff else '0' }}
                                 </td>

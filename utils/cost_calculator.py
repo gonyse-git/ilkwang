@@ -4,13 +4,14 @@ class CostCalculator:
     """원가 계산 및 BOM 비교 유틸리티"""
     
     def calculate_bom_cost(self, bom_upload):
-        """계층적 BOM 원가 계산 (롤업 방식)"""
-        bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).order_by(BOMItem.level.desc()).all()
+        """계층적 BOM 원가 계산 (New BOM 구조 기준 롤업 방식)"""
+        # New BOM의 원본 순서를 유지하기 위해 ID 순으로 정렬
+        bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).order_by(BOMItem.id).all()
         
         item_costs = {}
-        level_costs = {}  # 레벨별 하위 항목들의 총 비용
+        parent_child_map = {}  # parent-child 관계 매핑
         
-        # 1단계: 모든 항목의 기본 정보 설정
+        # 1단계: 모든 항목의 기본 정보 설정 및 parent-child 관계 구축
         for item in bom_items:
             # 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
@@ -35,10 +36,17 @@ class CostCalculator:
                 'specified_total_cost': specified_total_cost,
                 'final_total_cost': 0,  # 롤업 계산 후 최종 비용
                 'level': item.level or 0,
-                'material_name': item.material_name
+                'material_name': item.material_name,
+                'parent_code': item.parent_code  # 부모 코드 추가
             }
+            
+            # Parent-Child 관계 매핑
+            if item.parent_code:
+                if item.parent_code not in parent_child_map:
+                    parent_child_map[item.parent_code] = []
+                parent_child_map[item.parent_code].append(item.material_code)
         
-        # 2단계: 계층적 롤업 계산 (최하위 레벨부터 계산)
+        # 2단계: New BOM 구조 기준 정확한 계층적 롤업 계산 (최하위 레벨부터 계산)
         max_level = max([item['level'] for item in item_costs.values()]) if item_costs else 0
         
         for current_level in range(max_level, -1, -1):
@@ -46,22 +54,32 @@ class CostCalculator:
             
             for material_code, item_data in current_level_items.items():
                 if current_level == max_level:
-                    # 최하위 레벨: 단가 * 수량으로 계산
-                    item_data['final_total_cost'] = item_data['calculated_cost']
+                    # 최하위 레벨: 직접 계산 (단가 * 수량)
+                    # 4단계 예외 규칙: 원본 BOM에 금액이 명시되어 있으면 우선 적용
+                    if item_data['specified_total_cost'] is not None and item_data['specified_total_cost'] > 0:
+                        item_data['final_total_cost'] = item_data['specified_total_cost']
+                    else:
+                        item_data['final_total_cost'] = item_data['calculated_cost']
                 else:
-                    # 상위 레벨: 하위 레벨 항목들의 합산
-                    child_costs = sum([
-                        cost_data['final_total_cost'] 
-                        for code, cost_data in item_costs.items() 
-                        if cost_data['level'] == current_level + 1
-                    ])
+                    # 상위 레벨: 직속 하위 자재들만 합산 (parent-child 관계 기준)
+                    direct_child_costs = 0
+                    if material_code in parent_child_map:
+                        for child_code in parent_child_map[material_code]:
+                            if child_code in item_costs:
+                                direct_child_costs += item_costs[child_code]['final_total_cost']
+                    
+                    # 정상적인 계층 롤업 계산 진행
                     
                     # 4단계 예외 규칙: 원본 BOM에 금액이 명시되어 있으면 우선 적용
                     if item_data['specified_total_cost'] is not None and item_data['specified_total_cost'] > 0:
                         item_data['final_total_cost'] = item_data['specified_total_cost']
                     else:
-                        # 하위 레벨 합산 + 현재 레벨 계산 비용
-                        item_data['final_total_cost'] = child_costs + item_data['calculated_cost']
+                        # 하위 자재가 있으면 하위 자재 비용만 사용 (부모는 구조적 역할만)
+                        if direct_child_costs > 0:
+                            item_data['final_total_cost'] = direct_child_costs
+                        else:
+                            # 하위 자재가 없으면 자체 계산 비용만 사용 (수량 × 단가)
+                            item_data['final_total_cost'] = item_data['calculated_cost']
         
         # 3단계: 총 원가는 최상위 레벨의 합산
         min_level = min([item['level'] for item in item_costs.values()]) if item_costs else 0
