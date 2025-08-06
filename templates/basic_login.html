@@ -177,47 +177,85 @@
         
         // 폼 제출 이벤트
         document.getElementById('loginForm').addEventListener('submit', function(e) {
-            console.log('Form submission started');
+            console.log('🔵 Form submission started');
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
             console.log('Username:', username);
             console.log('Password length:', password.length);
             console.log('Form action:', this.action);
+            console.log('Form method:', this.method);
             console.log('Current cookies:', document.cookie);
             
             // 버튼 상태 변경
             const btn = document.getElementById('loginBtn');
             btn.disabled = true;
             btn.textContent = '로그인 중...';
+            
+            // 폼 제출 후 응답 추적 (AJAX로 변경)
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            console.log('🔵 Sending AJAX request...');
+            
+            fetch(this.action, {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(response => {
+                console.log('🟢 Response received:', response.status, response.statusText);
+                console.log('🟢 Response headers:', [...response.headers.entries()]);
+                
+                if (response.redirected) {
+                    console.log('🟢 Redirected to:', response.url);
+                    window.location.href = response.url;
+                } else if (response.status === 302) {
+                    console.log('🟢 Manual redirect needed');
+                    const location = response.headers.get('Location');
+                    if (location) {
+                        window.location.href = location;
+                    }
+                } else if (response.ok) {
+                    console.log('🟢 Success, checking response text...');
+                    return response.text();
+                } else {
+                    console.log('🔴 Error response:', response.status);
+                    return response.text();
+                }
+            })
+            .then(text => {
+                if (text) {
+                    console.log('🟢 Response text length:', text.length);
+                    console.log('🟢 Response preview:', text.substring(0, 200));
+                    
+                    // HTML 응답인 경우 페이지 업데이트
+                    if (text.includes('<!DOCTYPE html>')) {
+                        document.documentElement.innerHTML = text;
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('🔴 Fetch error:', error);
+                btn.disabled = false;
+                btn.textContent = '로그인';
+            });
         });
         
         // 쿠키 상태 확인
         console.log('Initial cookies:', document.cookie);
         console.log('User agent:', navigator.userAgent);
         
-        // 자동 테스트 (개발용)
-        let autoTestRun = false;
-        function runAutoTest() {
-            if (autoTestRun) return;
-            autoTestRun = true;
-            
-            console.log('🚀 자동 로그인 테스트 시작...');
-            setTimeout(() => {
-                const form = document.getElementById('loginForm');
-                const btn = document.getElementById('loginBtn');
-                
-                // 값 확인
-                console.log('Username:', document.getElementById('username').value);
-                console.log('Password length:', document.getElementById('password').value.length);
-                
-                // 폼 제출
-                console.log('📤 자동 로그인 시도중...');
-                btn.click();
-            }, 2000);
-        }
+        // 수동 테스트 함수 (필요시 콘솔에서 호출)
+        window.testLogin = function() {
+            console.log('Manual login test started');
+            const form = document.getElementById('loginForm');
+            console.log('Form action:', form.action);
+            console.log('Username:', document.getElementById('username').value);
+            console.log('Password length:', document.getElementById('password').value.length);
+            form.submit();
+        };
         
-        // 5초 후 자동 테스트 실행
-        setTimeout(runAutoTest, 5000);
+        console.log('Manual test available: call testLogin() in console');
     </script>
 </body>
 </html>
