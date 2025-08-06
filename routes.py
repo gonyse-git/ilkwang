@@ -66,7 +66,7 @@ def login():
             app.logger.debug(f'Login failed: User not found - {username}')
     
     app.logger.debug('Rendering login template')
-    return render_template('new_login.html')
+    return render_template('basic_login.html')
 
 @app.route('/simple_test_login', methods=['GET', 'POST'])
 def simple_test_login():
