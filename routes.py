@@ -18,13 +18,21 @@ def allowed_file(filename):
 @app.route('/')
 def index():
     """메인 페이지 - 테스트를 위해 대시보드로 우회"""
-    # 테스트를 위해 기본 admin 사용자로 자동 로그인
-    if not current_user.is_authenticated:
-        admin_user = User.query.filter_by(username='admin').first()
-        if admin_user:
-            login_user(admin_user, remember=True)
-    
-    return redirect(url_for('dashboard'))
+    try:
+        # 테스트를 위해 기본 admin 사용자로 자동 로그인
+        if not current_user.is_authenticated:
+            admin_user = User.query.filter_by(username='admin', active=True).first()
+            if admin_user:
+                login_user(admin_user, remember=True)
+                app.logger.info(f"Auto-login successful for user: {admin_user.username}")
+            else:
+                app.logger.error("Admin user not found for auto-login")
+                return "Admin user not found. Please create an admin user first.", 500
+        
+        return redirect(url_for('dashboard'))
+    except Exception as e:
+        app.logger.error(f"Error in index route: {str(e)}")
+        return f"Error: {str(e)}", 500
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -106,13 +114,21 @@ def simple_test_login():
 @app.route('/dashboard')
 def dashboard():
     """대시보드 - 메인 페이지 (테스트용 로그인 검증 비활성화)"""
-    # 테스트를 위해 로그인 검증 임시 비활성화
-    if not current_user.is_authenticated:
-        admin_user = User.query.filter_by(username='admin').first()
-        if admin_user:
-            login_user(admin_user, remember=True)
-    
-    return render_template('dashboard.html')
+    try:
+        # 테스트를 위해 로그인 검증 임시 비활성화
+        if not current_user.is_authenticated:
+            admin_user = User.query.filter_by(username='admin', active=True).first()
+            if admin_user:
+                login_user(admin_user, remember=True)
+                app.logger.info(f"Dashboard auto-login for user: {admin_user.username}")
+            else:
+                app.logger.error("Admin user not found in dashboard")
+                return "Admin user not found. Please create an admin user first.", 500
+        
+        return render_template('dashboard.html')
+    except Exception as e:
+        app.logger.error(f"Error in dashboard route: {str(e)}")
+        return f"Dashboard Error: {str(e)}", 500
 
 @app.route('/debug_login', methods=['GET', 'POST'])
 def debug_login():

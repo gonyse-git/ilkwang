@@ -181,11 +181,11 @@
             <!-- 사용자 정보 -->
             <div class="user-info">
                 <h3>로그인 정보</h3>
-                <p><strong>사용자명:</strong> {{ current_user.name }} ({{ current_user.username }})</p>
-                <p><strong>부서:</strong> {{ current_user.department or '미설정' }}</p>
-                <p><strong>이메일:</strong> {{ current_user.email or '미설정' }}</p>
-                <p><strong>업로드 권한:</strong> {{ '허용' if current_user.upload_permission else '차단' }}</p>
-                <p><strong>조회 권한:</strong> {{ '허용' if current_user.view_permission else '차단' }}</p>
+                <p><strong>사용자명:</strong> {{ current_user.name if current_user else '로딩 중...' }} ({{ current_user.username if current_user else '' }})</p>
+                <p><strong>부서:</strong> {{ current_user.department or '미설정' if current_user else '로딩 중...' }}</p>
+                <p><strong>이메일:</strong> {{ current_user.email or '미설정' if current_user else '로딩 중...' }}</p>
+                <p><strong>업로드 권한:</strong> {{ '허용' if current_user and current_user.upload_permission == 'allowed' else '차단' }}</p>
+                <p><strong>조회 권한:</strong> {{ '허용' if current_user and current_user.view_permission == 'allowed' else '차단' }}</p>
                 
                 <a href="/logout" class="logout-btn">로그아웃</a>
             </div>
