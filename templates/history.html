@@ -32,14 +32,11 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 5%;">#</th>
-                        <th style="width: 20%;">분석명</th>
+                        <th style="width: 25%;">분석명</th>
                         <th style="width: 15%;">분석일시</th>
-                        <th style="width: 15%;">Old BOM</th>
-                        <th style="width: 15%;">New BOM</th>
-                        <th style="width: 10%;" class="text-end">이전원가</th>
-                        <th style="width: 10%;" class="text-end">현재원가</th>
-                        <th style="width: 10%;" class="text-end">차이</th>
-                        <th style="width: 10%;" class="text-center">변경내역</th>
+                        <th style="width: 20%;">Old BOM</th>
+                        <th style="width: 20%;">New BOM</th>
+                        <th style="width: 15%;" class="text-end">원가 차이</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -71,32 +68,21 @@
                             <small class="text-muted">{{ analysis.new_bom.upload_date.strftime('%m/%d') }}</small>
                         </td>
                         <td class="text-end">
-                            {% if analysis.total_old_cost is not none %}
-                            <span class="text-muted">{{ "{:,.0f}".format(analysis.total_old_cost) }}원</span>
-                            {% else %}
-                            <span class="text-muted">-</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
-                            {% if analysis.total_new_cost is not none %}
-                            <span class="text-muted">{{ "{:,.0f}".format(analysis.total_new_cost) }}원</span>
-                            {% else %}
-                            <span class="text-muted">-</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
                             {% if analysis.total_old_cost is not none and analysis.total_new_cost is not none %}
-                            <span class="fw-bold text-{{ 'success' if analysis.cost_difference >= 0 else 'danger' }}">
-                                {{ "{:+,.0f}".format(analysis.cost_difference) }}원
-                            </span>
-                            {% set percentage = ((analysis.cost_difference / analysis.total_old_cost) * 100) if analysis.total_old_cost > 0 else 0 %}
-                            <br><small class="text-muted">({{ "{:+.1f}".format(percentage) }}%)</small>
-                            {% else %}
-                            <span class="text-muted">-</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            <div class="d-flex justify-content-center gap-2">
+                            <div class="mb-1">
+                                <small class="text-muted">Old: {{ "{:,.0f}".format(analysis.total_old_cost) }}원</small>
+                            </div>
+                            <div class="mb-1">
+                                <small class="text-muted">New: {{ "{:,.0f}".format(analysis.total_new_cost) }}원</small>
+                            </div>
+                            <div>
+                                <span class="fw-bold text-{{ 'success' if analysis.cost_difference >= 0 else 'danger' }}">
+                                    {{ "{:+,.0f}".format(analysis.cost_difference) }}원
+                                </span>
+                                {% set percentage = ((analysis.cost_difference / analysis.total_old_cost) * 100) if analysis.total_old_cost > 0 else 0 %}
+                                <br><small class="text-muted">({{ "{:+.1f}".format(percentage) }}%)</small>
+                            </div>
+                            <div class="mt-2 d-flex justify-content-end gap-1">
                                 {% if analysis.added_items_count > 0 %}
                                 <span class="badge bg-success" title="신규 {{ analysis.added_items_count }}개">
                                     +{{ analysis.added_items_count }}
@@ -113,9 +99,12 @@
                                 </span>
                                 {% endif %}
                                 {% if analysis.added_items_count == 0 and analysis.deleted_items_count == 0 and analysis.changed_items_count == 0 %}
-                                <span class="text-muted">변경없음</span>
+                                <span class="text-muted small">변경없음</span>
                                 {% endif %}
                             </div>
+                            {% else %}
+                            <span class="text-muted">데이터 없음</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}

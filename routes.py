@@ -579,14 +579,15 @@ def compare():
                 analysis.old_bom_id = old_bom_id
                 analysis.new_bom_id = new_bom_id
                 analysis.analyzed_by = current_user.id
-                analysis.total_old_cost = comparison_result.get('old_total_cost', 0)
-                analysis.total_new_cost = comparison_result.get('new_total_cost', 0)
-                analysis.cost_difference = comparison_result.get('cost_difference', 0)
+                analysis.total_old_cost = comparison_result.get('stats', {}).get('total_old_cost', 0)
+                analysis.total_new_cost = comparison_result.get('stats', {}).get('total_new_cost', 0)
+                analysis.cost_difference = comparison_result.get('stats', {}).get('cost_difference', 0)
                 
                 # 변경 항목 수 계산
-                added_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'added'])
-                deleted_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'deleted'])
-                changed_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'changed'])
+                stats = comparison_result.get('stats', {})
+                added_count = stats.get('added_items_count', 0)
+                deleted_count = stats.get('deleted_items_count', 0)
+                changed_count = stats.get('changed_items_count', 0)
                 
                 analysis.added_items_count = added_count
                 analysis.deleted_items_count = deleted_count
