@@ -144,20 +144,22 @@ class CostCalculator:
         old_items_map = {}
         old_items_set = set()  # Old BOM에 존재하는 모든 자재 코드 추적
         for item in old_bom_items:
-            old_items_set.add(item.material_code)  # 실제로 Old BOM에 존재하는 자재 추적
-            
-            # Old BOM의 자재도 자재기준정보에서 단가 조회 (없어도 분석 계속)
+            # Old BOM의 자재도 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
                 active=True
             ).first()
             
-            # BOM 지정 단가 우선, 없으면 자재기준정보 단가, 둘 다 없으면 0
+            # 자재기준정보에 없는 경우 이 항목도 제외
+            if not material:
+                continue
+                
+            old_items_set.add(item.material_code)  # 자재기준정보에 있는 자재만 추적
+            
+            # BOM 지정 단가 우선, 없으면 자재기준정보 단가
             unit_price = item.unit_price
-            if unit_price is None and material:
-                unit_price = material.unit_price or 0
             if unit_price is None:
-                unit_price = 0
+                unit_price = material.unit_price or 0
             
             if item.material_code in old_items_map:
                 # 중복 자재 합산
@@ -175,8 +177,8 @@ class CostCalculator:
         differences = []
         processed_new_items = set()  # 중복 방지용
         
-        # New BOM 자재 중 삭제된 자재 체크
-        missing_materials_new = []
+        # 자재기준정보에 없는 자재들 추적 (분석에서 제외됨)
+        excluded_materials = []
         
         for new_item in new_bom_items:
             # 자재기준정보에서 단가 조회
@@ -185,14 +187,14 @@ class CostCalculator:
                 active=True
             ).first()
             
-            # 자재기준정보 체크 - 없어도 분석 계속 진행 (단가 0 처리)
+            # 자재기준정보에 없는 경우 분석에서 제외
             if not material:
-                missing_materials_new.append({
+                excluded_materials.append({
                     'material_code': new_item.material_code,
                     'material_name': new_item.material_name,
                     'parent_code': new_item.parent_code
                 })
-                # 자재기준정보 없는 경우 단가를 0으로 설정하고 분석 계속
+                continue  # 분석에서 제외
             
             unit_price = new_item.unit_price
             if unit_price is None and material:
@@ -289,8 +291,7 @@ class CostCalculator:
             
             processed_new_items.add(new_item.material_code)
         
-        # 삭제된 자재가 발견된 경우 경고 기록 (분석은 계속 진행)
-        # missing_materials_new는 통계에 포함하되 분석을 중단하지 않음
+        # 분석 결과에 제외된 자재 정보 포함
         
         # 삭제된 자재들을 별도로 추가 (목록 하단)
         deleted_differences = []
@@ -367,7 +368,8 @@ class CostCalculator:
             'old_items': old_items_calculated,
             'new_items': new_items_calculated,
             'differences': all_differences,
-            'stats': stats
+            'stats': stats,
+            'excluded_materials': excluded_materials  # 분석에서 제외된 자재 목록
         }
     
     def calculate_hierarchical_rollup(self, bom_items):

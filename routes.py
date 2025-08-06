@@ -603,13 +603,17 @@ def compare():
             flash(f'BOM 비교 중 오류가 발생했습니다: {str(e)}', 'error')
             return redirect(url_for('compare'))
         
-        # 자재기준정보 삭제된 자재 오류 체크는 제거 (경고만 표시)
         # 분석 결과가 오류인 경우만 처리
         if isinstance(comparison_result, dict) and comparison_result.get('error'):
             error_type = comparison_result.get('error')
             if error_type == 'calculation_failed':
                 flash(comparison_result.get('message', 'BOM 계산 중 오류가 발생했습니다.'), 'error')
                 return redirect(url_for('compare'))
+        
+        # 자재기준정보에 없어서 제외된 자재가 있는 경우 경고 메시지
+        if comparison_result and comparison_result.get('excluded_materials'):
+            excluded_count = len(comparison_result['excluded_materials'])
+            flash(f'자재기준정보에 없는 {excluded_count}개 자재는 분석에서 제외되었습니다.', 'warning')
         
         # 분석 결과 자동 저장
         if comparison_result:
