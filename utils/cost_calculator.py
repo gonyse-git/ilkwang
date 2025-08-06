@@ -146,11 +146,13 @@ class CostCalculator:
         for item in old_bom_items:
             old_items_set.add(item.material_code)  # 실제로 Old BOM에 존재하는 자재 추적
             
+            # Old BOM의 자재도 자재기준정보에서 단가 조회 (없어도 분석 계속)
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
                 active=True
             ).first()
             
+            # BOM 지정 단가 우선, 없으면 자재기준정보 단가, 둘 다 없으면 0
             unit_price = item.unit_price
             if unit_price is None and material:
                 unit_price = material.unit_price or 0
@@ -183,15 +185,14 @@ class CostCalculator:
                 active=True
             ).first()
             
-            # 자재기준정보에서 삭제된 자재 체크 강화
-            # active=True인 자재기준정보가 없으면 삭제된 자재로 판단
+            # 자재기준정보 체크 - 없어도 분석 계속 진행 (단가 0 처리)
             if not material:
                 missing_materials_new.append({
                     'material_code': new_item.material_code,
                     'material_name': new_item.material_name,
                     'parent_code': new_item.parent_code
                 })
-                continue
+                # 자재기준정보 없는 경우 단가를 0으로 설정하고 분석 계속
             
             unit_price = new_item.unit_price
             if unit_price is None and material:
@@ -288,13 +289,8 @@ class CostCalculator:
             
             processed_new_items.add(new_item.material_code)
         
-        # 삭제된 자재가 발견된 경우 오류 반환
-        if missing_materials_new:
-            return {
-                'error': 'missing_materials',
-                'missing_materials': missing_materials_new,
-                'message': '자재기준정보에서 삭제된 자재가 BOM에 포함되어 있습니다.'
-            }
+        # 삭제된 자재가 발견된 경우 경고 기록 (분석은 계속 진행)
+        # missing_materials_new는 통계에 포함하되 분석을 중단하지 않음
         
         # 삭제된 자재들을 별도로 추가 (목록 하단)
         deleted_differences = []
@@ -344,7 +340,10 @@ class CostCalculator:
                     diff['cost_diff'] = rollup_total
                 elif diff['change_type'] in ['unchanged', 'quantity_changed', 'price_changed']:
                     old_item_data = old_items_calculated.get(diff['material_code'], {})
-                    old_rollup = old_item_data.get('total_cost', 0) if isinstance(old_item_data, dict) else 0
+                    if isinstance(old_item_data, dict):
+                        old_rollup = old_item_data.get('total_cost', 0)
+                    else:
+                        old_rollup = 0
                     diff['old_total_cost'] = old_rollup
                     diff['cost_diff'] = rollup_total - old_rollup
         
