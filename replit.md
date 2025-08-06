@@ -20,6 +20,12 @@
 - **Level-based Rollup**: Bottom-up calculation from highest level to lowest level, with proper direct-child-only accumulation
 - **UI Enhancement**: Added "롤업" indicator for parent materials with zero unit price but positive total cost from children
 
+### Comparison UI Enhancement with Total Amount Column (Completed - August 6, 2025)
+- **Total Amount Column Addition**: Added "합계금액" column showing quantity × unit price calculation for each item
+- **Cost Difference Redefinition**: Changed cost difference from unit price difference to total amount difference
+- **Comprehensive View**: Now displays Old Qty → New Qty → Qty Diff → Old Price → New Price → Price Diff → Total Amount → Cost Diff
+- **Clear Cost Understanding**: Total amount column makes individual item costs immediately visible before calculating differences
+
 ### Parent-Child Hierarchical Structure Implementation (Completed - August 6, 2025)
 - **New BOM Excel Order Preservation**: Comparison results now follow exact New BOM Excel file parent-child order
 - **Individual Item Display**: MOTORSET075-1 → 113011-000003 (1개), MOTORSET075-2 → 113011-000003 (1개) separately displayed
