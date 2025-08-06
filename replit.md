@@ -68,6 +68,14 @@
 - **Precise Classification**: New BOM materials not in `old_items_set` are now correctly marked as "added"
 - **Test Case**: MWO-POC1210-1, MWO-POC1210-2, MWO-POC1211-1, MWO-POC1211-2 now properly classified as "신규 추가"
 
+### Deleted Material Validation Implementation (Completed - August 6, 2025)
+- **Critical Data Integrity Fix**: Added validation to prevent BOM analysis when materials are deleted from material master
+- **Cost Calculation Check**: `calculate_bom_cost()` now validates all materials exist in active material master
+- **Comparison Check**: `compare_boms()` validates both Old and New BOM materials against material master
+- **Detailed Error Messages**: Shows specific missing material codes, names, and parent relationships
+- **User-Friendly Guidance**: Clear instructions to update material master before retrying analysis
+- **Data Consistency**: Prevents inconsistent cost calculations from deleted material data
+
 ### BOM Analysis Loading Indicator Implementation (Completed - August 6, 2025)
 - **Button Loading State**: Analysis button shows spinner and "분석 중..." text during processing
 - **Full-Screen Loading Overlay**: Professional loading screen with spinner and progress message

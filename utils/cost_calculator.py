@@ -13,12 +13,22 @@ class CostCalculator:
         item_costs = {}  # 모든 자재의 정보 (표시용)
         parent_child_map = {}  # parent-child 관계
         
-        # 모든 자재 정보 수집
+        # 모든 자재 정보 수집 및 삭제된 자재 검증
+        missing_materials = []
         for item in bom_items:
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
                 active=True
             ).first()
+            
+            # 자재기준정보에서 삭제된 자재 체크
+            if not material and item.unit_price is None:
+                missing_materials.append({
+                    'material_code': item.material_code,
+                    'material_name': item.material_name,
+                    'parent_code': item.parent_code
+                })
+                continue
             
             unit_price = item.unit_price
             if unit_price is None and material:
@@ -93,6 +103,14 @@ class CostCalculator:
                     else:
                         item_data['final_total_cost'] = max(total_cost, item_data['calculated_cost'])
         
+        # 삭제된 자재가 발견된 경우 오류 반환
+        if missing_materials:
+            return {
+                'error': 'missing_materials',
+                'missing_materials': missing_materials,
+                'message': '자재기준정보에서 삭제된 자재가 BOM에 포함되어 있습니다.'
+            }
+        
         # 3단계: 총 원가는 최상위 레벨의 합산
         min_level = min([item['level'] for item in item_costs.values()]) if item_costs else 0
         total_cost = sum([
@@ -153,12 +171,24 @@ class CostCalculator:
         differences = []
         processed_new_items = set()  # 중복 방지용
         
+        # New BOM 자재 중 삭제된 자재 체크
+        missing_materials_new = []
+        
         for new_item in new_bom_items:
             # 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
                 material_code=new_item.material_code,
                 active=True
             ).first()
+            
+            # 자재기준정보에서 삭제된 자재 체크
+            if not material and new_item.unit_price is None:
+                missing_materials_new.append({
+                    'material_code': new_item.material_code,
+                    'material_name': new_item.material_name,
+                    'parent_code': new_item.parent_code
+                })
+                continue
             
             unit_price = new_item.unit_price
             if unit_price is None and material:
@@ -247,6 +277,14 @@ class CostCalculator:
                 differences.append(diff)
             
             processed_new_items.add(new_item.material_code)
+        
+        # 삭제된 자재가 발견된 경우 오류 반환
+        if missing_materials_new:
+            return {
+                'error': 'missing_materials',
+                'missing_materials': missing_materials_new,
+                'message': '자재기준정보에서 삭제된 자재가 BOM에 포함되어 있습니다.'
+            }
         
         # 삭제된 자재들을 별도로 추가 (목록 하단)
         deleted_differences = []
