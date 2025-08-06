@@ -61,6 +61,14 @@
 - **Analysis categories**: Common materials, new materials (New BOM only), and deleted materials properly categorized
 - **Level-based sorting**: All comparison results sorted by New BOM's Level hierarchy for proper cost roll-up
 
+### Analysis History UI Enhancement (Completed - August 6, 2025)
+- **List Format Conversion**: Converted analysis history from box-style cards to table list format
+- **Individual Analysis Display**: Each BOM analysis now shows as single row instead of cumulative totals
+- **Detailed Information**: Shows analysis name, date, file names, old/new costs, differences, and change counts
+- **Double-click Navigation**: Double-clicking any analysis row redirects to BOM comparison results page
+- **Visual Improvements**: Added hover effects, badges for change types, and responsive table design
+- **Enhanced User Experience**: Tooltip guidance and animated feedback for user interactions
+
 ### Previous Updates (August 5, 2025)
 
 #### Hierarchical Cost Calculation Implementation
