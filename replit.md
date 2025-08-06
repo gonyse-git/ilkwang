@@ -20,6 +20,16 @@
 - **Level-based Rollup**: Bottom-up calculation from highest level to lowest level, with proper direct-child-only accumulation
 - **UI Enhancement**: Added "롤업" indicator for parent materials with zero unit price but positive total cost from children
 
+### Level 1 Cost Calculation Fix (Completed - August 6, 2025)
+- **Issue Identified**: 1레벨 자재들의 합계금액이 부정확 (실제: 6,966,770원 vs 계산: 7,344,570원)
+- **Root Cause Analysis**: BOT0696 등 중복 자재가 phantom assembly 간에 이중 계산되고, MOTORSET075-1/MOTORSET075-2 phantom assembly 비용 누락
+- **Solution Applied**: 완전히 새로운 parent별 개별 비용 계산 로직 구현
+  - Direct Material Cost: 실제 단가가 있는 자재만 parent별로 개별 계산
+  - Phantom Assembly Rollup: 단가 0인 phantom assembly의 하위 비용만 rollup
+  - Duplicate Material Separation: 중복 자재를 parent별로 분리하여 이중 계산 방지
+- **Phantom Assembly Rollup**: MOTORSET075-1 (506,070원), MOTORSET075-2 (417,330원) 하위 자재 비용 정확히 상위로 롤업
+- **Final Result**: 52004000-S01 (4,168,870원), 52004055-S02 (2,547,300원), VAVA909 (25,200원), CYLA8378 (225,400원) = 정확한 6,966,770원 ✅
+
 ### Comparison UI Enhancement with Total Amount Column (Completed - August 6, 2025)
 - **Total Amount Column Addition**: Added "합계금액" column showing quantity × unit price calculation for each item
 - **Cost Difference Redefinition**: Changed cost difference from unit price difference to total amount difference
