@@ -26,27 +26,66 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """로그인 페이지"""
+    app.logger.debug(f'Login route accessed - Method: {request.method}')
+    
     if current_user.is_authenticated:
+        app.logger.debug(f'User already authenticated: {current_user.username}')
         return redirect(url_for('compare'))
     
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
         
+        app.logger.debug(f'Login attempt - Username: {username}, Password provided: {bool(password)}')
+        app.logger.debug(f'Form data: {dict(request.form)}')
+        
         if not username or not password:
             flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
+            app.logger.debug('Login failed: Missing credentials')
             return render_template('new_login.html')
         
         user = User.query.filter_by(username=username, active=True).first()
+        app.logger.debug(f'User lookup result: {user is not None}')
         
+        if user:
+            app.logger.debug(f'User found - ID: {user.id}, Name: {user.name}, Active: {user.active}')
+            password_check = user.check_password(password)
+            app.logger.debug(f'Password check result: {password_check}')
+            
+            if password_check:
+                login_user(user, remember=True)
+                session.permanent = True
+                flash(f'{user.name}님, 환영합니다!', 'success')
+                app.logger.debug(f'Login successful for: {username}, redirecting to compare')
+                return redirect(url_for('compare'))
+            else:
+                flash('잘못된 비밀번호입니다.', 'error')
+                app.logger.debug(f'Login failed: Wrong password for {username}')
+        else:
+            flash('존재하지 않는 아이디입니다.', 'error')
+            app.logger.debug(f'Login failed: User not found - {username}')
+    
+    app.logger.debug('Rendering login template')
+    return render_template('new_login.html')
+
+@app.route('/simple_test_login', methods=['GET', 'POST'])
+def simple_test_login():
+    """간단한 로그인 테스트"""
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        print(f"테스트 로그인 시도: {username} / {password}")
+        
+        user = User.query.filter_by(username=username, active=True).first()
         if user and user.check_password(password):
             login_user(user, remember=True)
-            flash(f'{user.name}님, 환영합니다!', 'success')
+            flash(f'로그인 성공! {user.name}님 환영합니다!', 'success')
             return redirect(url_for('compare'))
         else:
-            flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
+            flash('로그인 실패!', 'error')
     
-    return render_template('new_login.html')
+    return render_template('simple_login_test.html')
 
 @app.route('/debug_login', methods=['GET', 'POST'])
 def debug_login():
