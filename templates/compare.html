@@ -358,12 +358,16 @@
                                     {% endif %}
                                 </td>
                                 <td class="font-monospace">
-                                    {% if diff.level and diff.level > 1 %}
+                                    {% if diff.level and diff.level > 1 and diff.level < 999 %}
                                         <span class="text-muted" style="font-family: 'Courier New', monospace;">
                                             {% for i in range(diff.level - 1) %}├─{% endfor %} 
                                         </span>
+                                    {% elif diff.change_type == 'deleted' %}
+                                        <span class="text-danger" style="font-family: 'Courier New', monospace;">
+                                            [삭제] 
+                                        </span>
                                     {% endif %}
-                                    <span class="{% if diff.level == 1 %}fw-bold text-primary{% elif diff.level == 2 %}text-info{% else %}text-dark{% endif %}">
+                                    <span class="{% if diff.level == 1 %}fw-bold text-primary{% elif diff.level == 2 %}text-info{% elif diff.change_type == 'deleted' %}text-danger{% else %}text-dark{% endif %}">
                                         {{ diff.material_code }}
                                     </span>
                                 </td>

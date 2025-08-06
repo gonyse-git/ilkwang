@@ -20,6 +20,14 @@
 - **Level-based Rollup**: Bottom-up calculation from highest level to lowest level, with proper direct-child-only accumulation
 - **UI Enhancement**: Added "롤업" indicator for parent materials with zero unit price but positive total cost from children
 
+### Parent-Child Hierarchical Structure Implementation (Completed - August 6, 2025)
+- **New BOM Excel Order Preservation**: Comparison results now follow exact New BOM Excel file parent-child order
+- **Individual Item Display**: MOTORSET075-1 → 113011-000003 (1개), MOTORSET075-2 → 113011-000003 (1개) separately displayed
+- **Duplicate Material Handling**: Each instance of duplicate materials shown under respective parent (no aggregation in display)
+- **Deleted Items Separation**: Old BOM items not in New BOM listed separately at bottom of comparison results
+- **Hierarchical Visual Indicators**: Tree-style display with level indentation and [삭제] markers for deleted items
+- **Intuitive Cost Understanding**: Child item costs directly visible under parent items for clear cost rollup comprehension
+
 ### Critical BOM Comparison Logic Fix (Completed)
 - **New BOM-based comparison**: Changed BOM comparison logic from Old BOM basis to New BOM Level structure basis
 - **Level structure foundation**: All cost roll-up calculations now use New BOM's hierarchical Level structure
