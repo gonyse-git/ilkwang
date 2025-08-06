@@ -17,6 +17,7 @@
     </div>
 </div>
 
+{% if analyses.items %}
 <!-- 분석 이력 테이블 목록 -->
 <div class="card">
     <div class="card-header">
@@ -238,7 +239,11 @@
                     <div class="col-md-3">
                         <div class="border rounded p-3">
                             <div class="h4 text-success">
+                                {% if analyses.items %}
                                 {{ analyses.items | selectattr('cost_difference', 'ge', 0) | list | length }}
+                                {% else %}
+                                0
+                                {% endif %}
                             </div>
                             <div class="text-muted small">원가 증가</div>
                         </div>
@@ -246,7 +251,11 @@
                     <div class="col-md-3">
                         <div class="border rounded p-3">
                             <div class="h4 text-danger">
+                                {% if analyses.items %}
                                 {{ analyses.items | selectattr('cost_difference', 'lt', 0) | list | length }}
+                                {% else %}
+                                0
+                                {% endif %}
                             </div>
                             <div class="text-muted small">원가 감소</div>
                         </div>
