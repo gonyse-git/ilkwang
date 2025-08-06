@@ -18,7 +18,9 @@ def allowed_file(filename):
 def index():
     """메인 페이지"""
     if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
+        # 로그인한 사용자용 메인 페이지 - 최근 업로드 포함
+        recent_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).limit(10).all()
+        return render_template('index.html', recent_uploads=recent_uploads)
     return render_template('index.html')
 
 @app.route('/login', methods=['GET', 'POST'])

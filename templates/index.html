@@ -135,6 +135,72 @@
         </div>
     </div>
     
+    <!-- Quick Start Section -->
+    <div class="row mb-5">
+        <div class="col-12 text-center mb-4">
+            <h2 class="fw-bold">분석 시작</h2>
+            <p class="text-muted">업로드된 BOM 파일들을 선택하여 바로 비교 분석을 시작하세요</p>
+        </div>
+        
+        <div class="col-lg-8 offset-lg-2">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <form action="{{ url_for('compare') }}" method="get">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="old_bom_id" class="form-label">Old BOM 선택</label>
+                                <select class="form-select" id="old_bom_id" name="old_bom_id" required>
+                                    <option value="">Old BOM을 선택하세요</option>
+                                    {% if recent_uploads %}
+                                        {% for upload in recent_uploads %}
+                                        <option value="{{ upload.id }}">{{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})</option>
+                                        {% endfor %}
+                                    {% else %}
+                                        <option value="" disabled>업로드된 BOM 파일이 없습니다</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="new_bom_id" class="form-label">New BOM 선택</label>
+                                <select class="form-select" id="new_bom_id" name="new_bom_id" required>
+                                    <option value="">New BOM을 선택하세요</option>
+                                    {% if recent_uploads %}
+                                        {% for upload in recent_uploads %}
+                                        <option value="{{ upload.id }}">{{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})</option>
+                                        {% endfor %}
+                                    {% else %}
+                                        <option value="" disabled>업로드된 BOM 파일이 없습니다</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                            <div class="col-12 text-center">
+                                {% if recent_uploads and recent_uploads|length >= 2 %}
+                                <button type="submit" class="btn btn-primary btn-lg px-5">
+                                    <i data-feather="play" class="me-2"></i>
+                                    분석 시작
+                                </button>
+                                <a href="{{ url_for('compare') }}" class="btn btn-outline-secondary btn-lg px-4 ms-2">
+                                    <i data-feather="settings" class="me-2"></i>
+                                    고급 옵션
+                                </a>
+                                {% else %}
+                                <p class="text-muted mb-3">
+                                    <i data-feather="info" class="me-1"></i>
+                                    비교 분석을 위해 최소 2개 이상의 BOM 파일이 필요합니다.
+                                </p>
+                                <a href="{{ url_for('compare') }}" class="btn btn-primary btn-lg px-5">
+                                    <i data-feather="upload" class="me-2"></i>
+                                    BOM 파일 업로드
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <!-- Process Section -->
     <div class="row mb-5">
         <div class="col-12 text-center mb-5">
