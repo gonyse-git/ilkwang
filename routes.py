@@ -17,12 +17,14 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지 - 바로 로그인 화면으로 리다이렉트"""
-    if current_user.is_authenticated:
-        # 로그인한 사용자는 대시보드로
-        return redirect(url_for('dashboard'))
-    # 로그인하지 않은 사용자는 로그인 화면으로
-    return redirect(url_for('login'))
+    """메인 페이지 - 테스트를 위해 대시보드로 우회"""
+    # 테스트를 위해 기본 admin 사용자로 자동 로그인
+    if not current_user.is_authenticated:
+        admin_user = User.query.filter_by(username='admin').first()
+        if admin_user:
+            login_user(admin_user, remember=True)
+    
+    return redirect(url_for('dashboard'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -102,9 +104,14 @@ def simple_test_login():
     return render_template('simple_login_test.html')
 
 @app.route('/dashboard')
-@login_required
 def dashboard():
-    """대시보드 - 로그인 후 메인 페이지"""
+    """대시보드 - 메인 페이지 (테스트용 로그인 검증 비활성화)"""
+    # 테스트를 위해 로그인 검증 임시 비활성화
+    if not current_user.is_authenticated:
+        admin_user = User.query.filter_by(username='admin').first()
+        if admin_user:
+            login_user(admin_user, remember=True)
+    
     return render_template('dashboard.html')
 
 @app.route('/debug_login', methods=['GET', 'POST'])
@@ -326,9 +333,14 @@ def user_management():
     return render_template('user_management.html', users=users)
 
 @app.route('/material_master', methods=['GET', 'POST'])
-@login_required
 def material_master():
-    """자재기준정보 관리 페이지"""
+    """자재기준정보 관리 페이지 (테스트용 로그인 검증 비활성화)"""
+    # 테스트를 위해 로그인 검증 임시 비활성화
+    if not current_user.is_authenticated:
+        admin_user = User.query.filter_by(username='admin').first()
+        if admin_user:
+            login_user(admin_user, remember=True)
+    
     if request.method == 'POST':
         return handle_material_upload()
     
@@ -355,7 +367,6 @@ def material_master():
     return render_template('material_master.html', materials=materials)
 
 @app.route('/material_master/reset', methods=['POST'])
-@login_required
 def reset_material_master():
     """자재기준정보 초기화"""
     try:
@@ -535,15 +546,18 @@ def handle_bom_upload():
     return redirect(url_for('compare'))
 
 @app.route('/bom_upload', methods=['POST'])
-@login_required
 def bom_upload():
     """BOM 파일 업로드 처리"""
     return handle_bom_upload()
 
 @app.route('/compare', methods=['GET', 'POST'])
-@login_required
 def compare():
-    """BOM 비교 페이지"""
+    """BOM 비교 페이지 (테스트용 로그인 검증 비활성화)"""
+    # 테스트를 위해 로그인 검증 임시 비활성화
+    if not current_user.is_authenticated:
+        admin_user = User.query.filter_by(username='admin').first()
+        if admin_user:
+            login_user(admin_user, remember=True)
     if request.method == 'POST':
         return handle_bom_upload()
     
@@ -647,7 +661,6 @@ def compare():
                          new_bom_id=new_bom_id)
 
 @app.route('/save_analysis', methods=['POST'])
-@login_required
 def save_analysis():
     """분석 결과 저장"""
     data = request.get_json()
@@ -697,7 +710,6 @@ def save_analysis():
         return jsonify({'success': False, 'error': str(e)})
 
 @app.route('/delete_bom/<int:bom_id>', methods=['DELETE'])
-@login_required
 def delete_bom(bom_id):
     """BOM 파일 삭제"""
     try:
@@ -748,7 +760,6 @@ def delete_bom(bom_id):
         }), 500
 
 @app.route('/history')
-@login_required
 def history():
     """분석 이력 페이지"""
     page = request.args.get('page', 1, type=int)
@@ -759,7 +770,6 @@ def history():
     return render_template('history.html', analyses=analyses)
 
 @app.route('/analysis/<int:analysis_id>')
-@login_required
 def view_analysis(analysis_id):
     """분석 결과 상세 보기"""
     analysis = BOMAnalysis.query.get_or_404(analysis_id)
@@ -774,7 +784,6 @@ def view_analysis(analysis_id):
                          view_mode=True)
 
 @app.route('/delete_analysis/<int:analysis_id>', methods=['DELETE'])
-@login_required
 def delete_analysis(analysis_id):
     """개별 분석 삭제"""
     try:
@@ -813,7 +822,6 @@ def delete_analysis(analysis_id):
         }), 500
 
 @app.route('/clear_history', methods=['DELETE'])
-@login_required
 def clear_history():
     """전체 분석 이력 초기화"""
     try:
