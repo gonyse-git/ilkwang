@@ -332,7 +332,8 @@
                                 <th>Old 단가</th>
                                 <th>New 단가</th>
                                 <th>단가 차이</th>
-                                <th>합계금액</th>
+                                <th>Old SUM</th>
+                                <th>New SUM</th>
                                 <th>원가 차이</th>
                             </tr>
                         </thead>
@@ -391,7 +392,17 @@
                                 </td>
                                 <td class="text-end">
                                     {% if diff.change_type == 'deleted' %}
-                                        <span class="text-danger">{{ "{:,.0f}".format(diff.old_total_cost) if diff.old_total_cost else '-' }}</span>
+                                        {{ "{:,.0f}".format(diff.old_total_cost) if diff.old_total_cost else '-' }}
+                                    {% else %}
+                                        {{ "{:,.0f}".format(diff.old_total_cost) if diff.old_total_cost else '-' }}
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    {% if diff.change_type == 'deleted' %}
+                                        <span class="text-danger">-</span>
+                                    {% elif diff.change_type == 'added' and diff.new_unit_price == 0 and diff.new_total_cost > 0 %}
+                                        <span class="text-success fw-bold">{{ "{:,.0f}".format(diff.new_total_cost) }}</span>
+                                        <span class="text-muted small d-block">롤업</span>
                                     {% else %}
                                         {{ "{:,.0f}".format(diff.new_total_cost) if diff.new_total_cost else '-' }}
                                     {% endif %}
