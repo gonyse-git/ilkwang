@@ -9,17 +9,18 @@ from utils.cost_calculator import CostCalculator
 def analyze_excel_vs_calculated():
     """엑셀 파일의 실제 합계와 로직 계산 결과 비교"""
     
-    # 첨부된 New BOM 엑셀 파일 찾기
+    # 첨부된 New BOM 엑셀 파일 찾기 (가장 최근 파일)
     excel_files = []
     for file in os.listdir('attached_assets'):
         if file.startswith('New_BOM') and file.endswith('.xlsx'):
-            excel_files.append(file)
+            excel_files.append((file, os.path.getmtime(os.path.join('attached_assets', file))))
     
     if not excel_files:
         print("New BOM 엑셀 파일을 찾을 수 없습니다.")
         return
     
-    latest_file = sorted(excel_files)[-1]  # 가장 최근 파일
+    # 가장 최근 파일 선택
+    latest_file = sorted(excel_files, key=lambda x: x[1])[-1][0]
     excel_path = os.path.join('attached_assets', latest_file)
     
     print(f"분석할 엑셀 파일: {latest_file}")
@@ -33,19 +34,25 @@ def analyze_excel_vs_calculated():
         # 컬럼명 정리 (공백 제거)
         df.columns = df.columns.str.strip()
         
-        # 가능한 금액 컬럼명들
-        amount_columns = ['금액', 'Amount', 'Total', '총액', 'Cost', '원가']
-        amount_col = None
-        
-        for col in amount_columns:
-            if col in df.columns:
-                amount_col = col
-                break
+        # 금액 컬럼 찾기
+        amount_col = '금액' if '금액' in df.columns else None
         
         if amount_col:
-            # 엑셀 파일의 총 합계 계산
-            excel_total = df[amount_col].fillna(0).sum()
-            print(f"\n엑셀 파일 '{amount_col}' 컬럼 총합: {excel_total:,.0f}원")
+            # 엑셀 파일의 총 합계 계산 (NaN 값 제외)
+            valid_amounts = df[amount_col].dropna()
+            excel_total = valid_amounts.sum()
+            print(f"\n엑셀 파일 '{amount_col}' 컬럼:")
+            print(f"  - 전체 행 수: {len(df)}")
+            print(f"  - 유효한 금액 값: {len(valid_amounts)}개")
+            print(f"  - 총합: {excel_total:,.0f}원")
+            
+            # 상위 5개 금액 항목 표시
+            top_amounts = df.nlargest(5, amount_col)
+            print(f"\n상위 5개 금액 항목:")
+            for _, row in top_amounts.iterrows():
+                code = row.get('품번', row.get('자재코드', 'Unknown'))
+                amount = row[amount_col]
+                print(f"  {code}: {amount:,.0f}원")
         else:
             print(f"\n엑셀 파일에서 금액 컬럼을 찾을 수 없습니다. 사용 가능한 컬럼: {list(df.columns)}")
             excel_total = 0
