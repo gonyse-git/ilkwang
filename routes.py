@@ -27,27 +27,41 @@ def index():
 def login():
     """로그인 페이지"""
     if current_user.is_authenticated:
+        app.logger.debug(f'User already authenticated: {current_user.username}')
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
         
+        app.logger.debug(f'Login attempt - Username: {username}, Password length: {len(password) if password else 0}')
+        
         if not username or not password:
             flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
+            app.logger.debug('Login failed: Missing username or password')
             return render_template('login.html')
         
         user = User.query.filter_by(username=username).first()
+        app.logger.debug(f'User lookup result: {user is not None}')
         
-        if user and user.check_password(password) and user.active:
-            login_user(user, remember=True)
-            session.permanent = True
-            next_page = request.args.get('next')
-            flash(f'{user.username}님, 환영합니다!', 'success')
-            return redirect(next_page) if next_page else redirect(url_for('dashboard'))
+        if user:
+            app.logger.debug(f'User found - ID: {user.id}, Active: {user.active}')
+            password_check = user.check_password(password)
+            app.logger.debug(f'Password check result: {password_check}')
+            
+            if password_check and user.active:
+                login_user(user, remember=True)
+                session.permanent = True
+                next_page = request.args.get('next')
+                flash(f'{user.username}님, 환영합니다!', 'success')
+                app.logger.debug(f'Login successful for user: {username}, redirecting to: {next_page or "dashboard"}')
+                return redirect(next_page) if next_page else redirect(url_for('dashboard'))
+            else:
+                flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
+                app.logger.debug(f'Login failed for user: {username} - password_check: {password_check}, active: {user.active}')
         else:
             flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-            app.logger.debug(f'Login failed for user: {username}')
+            app.logger.debug(f'Login failed: User not found - {username}')
     
     return render_template('login.html')
 
