@@ -13,19 +13,17 @@ class CostCalculator:
         item_costs = {}  # 모든 자재의 정보 (표시용)
         parent_child_map = {}  # parent-child 관계
         
-        # 모든 자재 정보 수집 및 삭제된 자재 검증 강화
-        missing_materials = []
+        # 자재기준정보에 있는 자재만 처리 (단순화)
+        excluded_materials = []
         for item in bom_items:
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
                 active=True
             ).first()
             
-            # 자재기준정보에서 삭제된 자재 체크 강화
-            # 1. active=True인 자재기준정보가 없으면 삭제된 자재로 판단
-            # 2. BOM에 단가가 없고 자재기준정보도 없으면 반드시 오류
+            # 자재기준정보에 없는 자재는 제외하고 계속 진행
             if not material:
-                missing_materials.append({
+                excluded_materials.append({
                     'material_code': item.material_code,
                     'material_name': item.material_name,
                     'parent_code': item.parent_code
@@ -105,13 +103,7 @@ class CostCalculator:
                     else:
                         item_data['final_total_cost'] = max(total_cost, item_data['calculated_cost'])
         
-        # 삭제된 자재가 발견된 경우 오류 반환
-        if missing_materials:
-            return {
-                'error': 'missing_materials',
-                'missing_materials': missing_materials,
-                'message': '자재기준정보에서 삭제된 자재가 BOM에 포함되어 있습니다.'
-            }
+        # 제외된 자재 정보는 경고로만 사용 (분석은 계속 진행)
         
         # 3단계: 총 원가는 최상위 레벨의 합산
         min_level = min([item['level'] for item in item_costs.values()]) if item_costs else 0
@@ -187,20 +179,21 @@ class CostCalculator:
                 active=True
             ).first()
             
-            # 자재기준정보에 없는 경우 분석에서 제외
+            # 자재기준정보에 없는 경우 분석에서 제외하고 기록
             if not material:
                 excluded_materials.append({
                     'material_code': new_item.material_code,
                     'material_name': new_item.material_name,
-                    'parent_code': new_item.parent_code
+                    'parent_code': new_item.parent_code,
+                    'reason': '자재기준정보에 존재하지 않음'
                 })
-                continue  # 분석에서 제외
+                continue  # 분석에서 완전 제외
             
+            # 자재기준정보가 있는 자재만 여기까지 도달
+            # BOM 지정 단가 우선, 없으면 자재기준정보 단가
             unit_price = new_item.unit_price
-            if unit_price is None and material:
-                unit_price = material.unit_price or 0
             if unit_price is None:
-                unit_price = 0
+                unit_price = material.unit_price or 0
             
             total_cost = new_item.quantity * unit_price
             
