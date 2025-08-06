@@ -4,14 +4,14 @@ class CostCalculator:
     """원가 계산 및 BOM 비교 유틸리티"""
     
     def calculate_bom_cost(self, bom_upload):
-        """계층적 BOM 원가 계산 (New BOM 구조 기준 롤업 방식)"""
+        """계층적 BOM 원가 계산 (New BOM 구조 기준 롤업 방식) - 중복 자재 합산 처리"""
         # New BOM의 원본 순서를 유지하기 위해 ID 순으로 정렬
         bom_items = BOMItem.query.filter_by(upload_id=bom_upload.id).order_by(BOMItem.id).all()
         
         item_costs = {}
         parent_child_map = {}  # parent-child 관계 매핑
         
-        # 1단계: 모든 항목의 기본 정보 설정 및 parent-child 관계 구축
+        # 1단계: 모든 항목의 기본 정보 설정 및 parent-child 관계 구축 (중복 자재 합산)
         for item in bom_items:
             # 자재기준정보에서 단가 조회
             material = MaterialMaster.query.filter_by(
@@ -29,22 +29,33 @@ class CostCalculator:
             specified_total_cost = item.total_cost
             calculated_cost = item.quantity * unit_price
             
-            item_costs[item.material_code] = {
-                'quantity': item.quantity,
-                'unit_price': unit_price,
-                'calculated_cost': calculated_cost,
-                'specified_total_cost': specified_total_cost,
-                'final_total_cost': 0,  # 롤업 계산 후 최종 비용
-                'level': item.level or 0,
-                'material_name': item.material_name,
-                'parent_code': item.parent_code  # 부모 코드 추가
-            }
+            # 중복 자재 처리: 동일한 자재코드가 있으면 수량과 비용을 합산
+            if item.material_code in item_costs:
+                existing = item_costs[item.material_code]
+                existing['quantity'] += item.quantity
+                existing['calculated_cost'] += calculated_cost
+                
+                # specified_total_cost는 첫 번째 것을 우선 사용
+                if specified_total_cost is not None and specified_total_cost > 0:
+                    existing['specified_total_cost'] = (existing['specified_total_cost'] or 0) + specified_total_cost
+            else:
+                item_costs[item.material_code] = {
+                    'quantity': item.quantity,
+                    'unit_price': unit_price,
+                    'calculated_cost': calculated_cost,
+                    'specified_total_cost': specified_total_cost,
+                    'final_total_cost': 0,  # 롤업 계산 후 최종 비용
+                    'level': item.level or 0,
+                    'material_name': item.material_name,
+                    'parent_code': item.parent_code  # 부모 코드 추가
+                }
             
-            # Parent-Child 관계 매핑
+            # Parent-Child 관계 매핑 (중복 체크)
             if item.parent_code:
                 if item.parent_code not in parent_child_map:
                     parent_child_map[item.parent_code] = []
-                parent_child_map[item.parent_code].append(item.material_code)
+                if item.material_code not in parent_child_map[item.parent_code]:
+                    parent_child_map[item.parent_code].append(item.material_code)
         
         # 2단계: New BOM 구조 기준 정확한 계층적 롤업 계산 (최하위 레벨부터 계산)
         max_level = max([item['level'] for item in item_costs.values()]) if item_costs else 0
@@ -54,11 +65,12 @@ class CostCalculator:
             
             for material_code, item_data in current_level_items.items():
                 if current_level == max_level:
-                    # 최하위 레벨: 직접 계산 (단가 * 수량)
+                    # 최하위 레벨: 합산된 수량으로 직접 계산 (단가 * 총수량)
                     # 4단계 예외 규칙: 원본 BOM에 금액이 명시되어 있으면 우선 적용
                     if item_data['specified_total_cost'] is not None and item_data['specified_total_cost'] > 0:
                         item_data['final_total_cost'] = item_data['specified_total_cost']
                     else:
+                        # 중복 자재의 경우 합산된 calculated_cost 사용
                         item_data['final_total_cost'] = item_data['calculated_cost']
                 else:
                     # 상위 레벨: 직속 하위 자재들만 합산 (parent-child 관계 기준)
@@ -78,7 +90,7 @@ class CostCalculator:
                         if direct_child_costs > 0:
                             item_data['final_total_cost'] = direct_child_costs
                         else:
-                            # 하위 자재가 없으면 자체 계산 비용만 사용 (수량 × 단가)
+                            # 하위 자재가 없으면 자체 계산 비용만 사용 (합산된 수량 × 단가)
                             item_data['final_total_cost'] = item_data['calculated_cost']
         
         # 3단계: 총 원가는 최상위 레벨의 합산

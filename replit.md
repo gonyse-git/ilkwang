@@ -6,6 +6,13 @@
 
 ## Recent Changes (August 6, 2025)
 
+### Duplicate Material Aggregation Fix (Completed)
+- **Duplicate Material Handling**: Fixed critical issue where identical material codes in different phantom assemblies were not properly aggregated
+- **113011-000003 Correct Calculation**: Now properly sums 2 units (1 from MOTORSET075-1 + 1 from MOTORSET075-2) = 372,600원 total cost
+- **Quantity Summation**: Multiple instances of same material code now correctly aggregate quantities and costs
+- **Parent-Child Relationship Preservation**: Maintains hierarchical structure while properly handling duplicate materials across different parent assemblies
+- **BOM Comparison Accuracy**: Comparison results now reflect true material consumption including duplicates across phantom structures
+
 ### Hierarchical Cost Rollup Calculation Fix (Completed)
 - **Parent-Child Relationship Fix**: Fixed hierarchical rollup calculation to properly respect parent-child relationships from New BOM structure
 - **Accurate Cost Calculation**: VAVA909 now correctly calculates as 25,200원 (4 × 6,300), 52004055-S02 correctly shows 2,547,300원 rollup total
