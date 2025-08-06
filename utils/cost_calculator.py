@@ -85,21 +85,20 @@ class CostCalculator:
         return total_cost, formatted_costs
     
     def compare_boms(self, old_bom, new_bom):
-        """두 BOM 간의 차이점 분석"""
+        """두 BOM 간의 차이점 분석 - New BOM 계층구조 기준"""
         # 각 BOM의 원가 계산
         old_total_cost, old_items = self.calculate_bom_cost(old_bom)
         new_total_cost, new_items = self.calculate_bom_cost(new_bom)
         
-        # 차이점 분석
+        # New BOM 기준으로 분석 (계층구조 정보를 위해)
         differences = []
-        all_materials = set(old_items.keys()) | set(new_items.keys())
         
-        for material_code in all_materials:
+        # 1. New BOM의 모든 자재를 기준으로 분석
+        for material_code, new_item in new_items.items():
             old_item = old_items.get(material_code)
-            new_item = new_items.get(material_code)
             
-            if old_item and new_item:
-                # 수량 또는 단가 변경
+            if old_item:
+                # 기존 자재 - 변경사항 확인
                 quantity_changed = old_item['quantity'] != new_item['quantity']
                 price_changed = old_item['unit_price'] != new_item['unit_price']
                 
@@ -112,7 +111,7 @@ class CostCalculator:
                     
                     diff = {
                         'material_code': material_code,
-                        'material_name': new_item['material_name'] or old_item['material_name'],
+                        'material_name': new_item['material_name'],
                         'change_type': '_'.join(change_type),
                         'level': new_item['level'],
                         'old_quantity': old_item['quantity'],
@@ -126,9 +125,26 @@ class CostCalculator:
                         'cost_diff': new_item['total_cost'] - old_item['total_cost']
                     }
                     differences.append(diff)
-            
-            elif new_item and not old_item:
-                # 신규 추가
+                else:
+                    # 변경사항 없는 공통 자재도 New BOM 기준으로 기록 (레벨 정보 유지를 위해)
+                    diff = {
+                        'material_code': material_code,
+                        'material_name': new_item['material_name'],
+                        'change_type': 'unchanged',
+                        'level': new_item['level'],
+                        'old_quantity': old_item['quantity'],
+                        'old_unit_price': old_item['unit_price'],
+                        'old_total_cost': old_item['total_cost'],
+                        'new_quantity': new_item['quantity'],
+                        'new_unit_price': new_item['unit_price'],
+                        'new_total_cost': new_item['total_cost'],
+                        'quantity_diff': 0,
+                        'price_diff': 0,
+                        'cost_diff': 0
+                    }
+                    differences.append(diff)
+            else:
+                # New BOM에만 있는 신규 자재
                 diff = {
                     'material_code': material_code,
                     'material_name': new_item['material_name'],
@@ -145,14 +161,16 @@ class CostCalculator:
                     'cost_diff': new_item['total_cost']
                 }
                 differences.append(diff)
-            
-            elif old_item and not new_item:
-                # 삭제
+        
+        # 2. Old BOM에만 있고 New BOM에 없는 삭제된 자재 처리
+        for material_code, old_item in old_items.items():
+            if material_code not in new_items:
+                # 삭제된 자재 - Level 정보가 없을 수 있으므로 최하위로 처리
                 diff = {
                     'material_code': material_code,
                     'material_name': old_item['material_name'],
                     'change_type': 'deleted',
-                    'level': old_item['level'],
+                    'level': old_item.get('level', 999),  # 삭제된 항목은 최하위로 처리
                     'old_quantity': old_item['quantity'],
                     'old_unit_price': old_item['unit_price'],
                     'old_total_cost': old_item['total_cost'],
@@ -164,6 +182,9 @@ class CostCalculator:
                     'cost_diff': -old_item['total_cost']
                 }
                 differences.append(diff)
+        
+        # 3. New BOM 계층구조 기준으로 정렬 (Level 순서대로)
+        differences.sort(key=lambda x: (x['level'], x['material_code']))
         
         # 통계 계산
         stats = {

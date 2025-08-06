@@ -4,9 +4,18 @@
 
 일광대시보드 is a web-based BOM (Bill of Materials) comparison and analysis system designed for manufacturing cost tracking and management. The application enables users to upload Excel-based BOM files, analyze material costs, and perform comparative analysis between different BOM versions to track cost changes over time.
 
-## Recent Changes (August 5, 2025)
+## Recent Changes (August 6, 2025)
 
-### Hierarchical Cost Calculation Implementation
+### Critical BOM Comparison Logic Fix
+- **New BOM-based comparison**: Changed BOM comparison logic from Old BOM basis to New BOM Level structure basis
+- **Level structure foundation**: All cost roll-up calculations now use New BOM's hierarchical Level structure
+- **Proper hierarchy handling**: New BOM provides the structural foundation for accurate hierarchical cost calculations
+- **Analysis categories**: Common materials, new materials (New BOM only), and deleted materials properly categorized
+- **Level-based sorting**: All comparison results sorted by New BOM's Level hierarchy for proper cost roll-up
+
+### Previous Updates (August 5, 2025)
+
+#### Hierarchical Cost Calculation Implementation
 - **Complete rewrite of cost calculation logic**: Implemented 4-stage hierarchical cost calculation system
 - **Stage 1**: Material master lookup for unit price
 - **Stage 2**: Price × Quantity calculation for each item
@@ -15,14 +24,14 @@
 - **Level-based calculation**: Proper handling of hierarchical BOM structure with level-based roll-up
 - **Testing confirmed**: Old BOM 1,478,000원 → New BOM 1,247,000원 (231,000원 cost reduction)
 
-### BOM File Management Features
+#### BOM File Management Features
 - **File deletion functionality**: Added delete buttons to uploaded BOM file list
 - **Comprehensive deletion**: Removes BOM items, related analysis results, and analysis differences
 - **User permission check**: Only file owners can delete their uploads
 - **Confirmation dialog**: Warning about irreversible deletion with related data cleanup
 - **AJAX implementation**: Smooth deletion with page refresh
 
-### UI Improvements
+#### UI Improvements
 - **Material master list enhancement**: Added sequential item number column (번호) 
 - **Table layout optimization**: Adjusted column widths for better readability
 - **Template error fixes**: Resolved undefined variable errors in comparison templates
