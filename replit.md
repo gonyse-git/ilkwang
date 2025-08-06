@@ -68,6 +68,14 @@
 - **Precise Classification**: New BOM materials not in `old_items_set` are now correctly marked as "added"
 - **Test Case**: MWO-POC1210-1, MWO-POC1210-2, MWO-POC1211-1, MWO-POC1211-2 now properly classified as "신규 추가"
 
+### Analysis History Management Features (Completed - August 6, 2025)
+- **Individual Analysis Deletion**: Added delete button for each analysis row with confirmation dialog
+- **Bulk History Clear**: Added "전체 초기화" button with double confirmation for safety
+- **Comprehensive Data Cleanup**: Deletion removes both analysis records and related difference details
+- **User Permission Validation**: Only analysis owners can delete their own records
+- **Visual Feedback**: Clear success/error messages and automatic page refresh after operations
+- **Safe Operations**: Multiple confirmation dialogs prevent accidental data loss
+
 ### Automatic Analysis Saving (Completed - August 6, 2025)
 - **Auto-save Implementation**: BOM comparison results automatically saved to analysis history
 - **Timestamped Naming**: Analysis names auto-generated as "BOM 비교 분석 - YYYYMMDD_HHMMSS"
