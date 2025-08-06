@@ -16,63 +16,37 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지"""
+    """메인 페이지 - 바로 로그인 화면으로 리다이렉트"""
     if current_user.is_authenticated:
-        # 로그인한 사용자용 메인 페이지 - 최근 업로드 포함
-        recent_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).limit(10).all()
-        return render_template('index.html', recent_uploads=recent_uploads)
-    return render_template('index.html')
+        # 로그인한 사용자는 BOM 비교 화면으로
+        return redirect(url_for('compare'))
+    # 로그인하지 않은 사용자는 로그인 화면으로
+    return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """로그인 페이지"""
     if current_user.is_authenticated:
-        app.logger.debug(f'User already authenticated: {current_user.username}')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('compare'))
     
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
         
-        app.logger.debug(f'Login attempt - Username: {username}, Password length: {len(password) if password else 0}')
-        
         if not username or not password:
-            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
-            app.logger.debug('Login failed: Missing username or password')
-            return render_template('login.html')
+            flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
+            return render_template('new_login.html')
         
-        user = User.query.filter_by(username=username).first()
-        app.logger.debug(f'User lookup result: {user is not None}')
+        user = User.query.filter_by(username=username, active=True).first()
         
-        if user:
-            app.logger.debug(f'User found - ID: {user.id}, Active: {user.active}')
-            password_check = user.check_password(password)
-            app.logger.debug(f'Password check result: {password_check}')
-            
-            if password_check and user.active:
-                # 강제로 세션 설정
-                session.clear()  # 기존 세션 정리
-                login_user(user, remember=True, force=True)
-                session.permanent = True
-                session['user_id'] = user.id
-                session['username'] = user.username
-                
-                next_page = request.args.get('next')
-                flash(f'{user.username}님, 환영합니다!', 'success')
-                app.logger.debug(f'Login successful for user: {username}, session set, redirecting to: {next_page or "dashboard"}')
-                
-                # 세션 상태 확인
-                app.logger.debug(f'Session after login: {dict(session)}')
-                
-                return redirect(next_page) if next_page else redirect(url_for('dashboard'))
-            else:
-                flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-                app.logger.debug(f'Login failed for user: {username} - password_check: {password_check}, active: {user.active}')
+        if user and user.check_password(password):
+            login_user(user, remember=True)
+            flash(f'{user.name}님, 환영합니다!', 'success')
+            return redirect(url_for('compare'))
         else:
-            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-            app.logger.debug(f'Login failed: User not found - {username}')
+            flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
     
-    return render_template('login.html')
+    return render_template('new_login.html')
 
 @app.route('/debug_login', methods=['GET', 'POST'])
 def debug_login():
@@ -211,29 +185,87 @@ def logout():
     """로그아웃"""
     logout_user()
     flash('로그아웃되었습니다.', 'info')
-    return redirect(url_for('index'))
+    return redirect(url_for('login'))
 
-@app.route('/dashboard')
-@login_required
-def dashboard():
-    """대시보드"""
-    # 최근 업로드된 BOM 파일들
-    recent_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).limit(5).all()
+@app.route('/user_management', methods=['GET', 'POST'])
+def user_management():
+    """사용자 관리 페이지"""
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'create':
+            # 새 사용자 생성
+            name = request.form.get('name')
+            username = request.form.get('username')
+            password = request.form.get('password')
+            department = request.form.get('department')
+            email = request.form.get('email')
+            phone = request.form.get('phone')
+            upload_permission = request.form.get('upload_permission')
+            view_permission = request.form.get('view_permission')
+            
+            # 중복 체크
+            if User.query.filter_by(username=username).first():
+                flash('이미 존재하는 아이디입니다.', 'error')
+                return redirect(url_for('user_management'))
+            
+            # 새 사용자 생성
+            user = User(
+                name=name,
+                username=username,
+                department=department,
+                email=email,
+                phone=phone,
+                upload_permission=upload_permission,
+                view_permission=view_permission
+            )
+            user.set_password(password)
+            
+            # 첫 번째 사용자는 관리자로 설정
+            if User.query.count() == 0:
+                user.role = 'admin'
+            
+            db.session.add(user)
+            db.session.commit()
+            
+            flash(f'사용자 {name}({username})이 생성되었습니다.', 'success')
+            
+        elif action == 'update':
+            # 사용자 정보 수정
+            user_id = request.form.get('user_id')
+            user = User.query.get(user_id)
+            
+            if user:
+                user.name = request.form.get('name')
+                user.department = request.form.get('department')
+                user.email = request.form.get('email')
+                user.phone = request.form.get('phone')
+                user.upload_permission = request.form.get('upload_permission')
+                user.view_permission = request.form.get('view_permission')
+                
+                # 비밀번호 변경 (입력된 경우에만)
+                new_password = request.form.get('password')
+                if new_password:
+                    user.set_password(new_password)
+                
+                db.session.commit()
+                flash(f'사용자 {user.name} 정보가 수정되었습니다.', 'success')
+        
+        elif action == 'delete':
+            # 사용자 삭제
+            user_id = request.form.get('user_id')
+            user = User.query.get(user_id)
+            
+            if user:
+                user.active = False
+                db.session.commit()
+                flash(f'사용자 {user.name}이 비활성화되었습니다.', 'info')
+        
+        return redirect(url_for('user_management'))
     
-    # 최근 분석 결과들
-    recent_analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).order_by(BOMAnalysis.analysis_date.desc()).limit(5).all()
-    
-    # 통계 정보
-    stats = {
-        'total_uploads': BOMUpload.query.filter_by(uploaded_by=current_user.id).count(),
-        'total_analyses': BOMAnalysis.query.filter_by(analyzed_by=current_user.id).count(),
-        'total_materials': MaterialMaster.query.filter_by(uploaded_by=current_user.id).count()
-    }
-    
-    return render_template('dashboard.html', 
-                         recent_uploads=recent_uploads, 
-                         recent_analyses=recent_analyses,
-                         stats=stats)
+    # 모든 사용자 조회
+    users = User.query.all()
+    return render_template('user_management.html', users=users)
 
 @app.route('/material_master', methods=['GET', 'POST'])
 @login_required
