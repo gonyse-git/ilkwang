@@ -596,21 +596,20 @@ def compare():
             return redirect(url_for('compare'))
         
         # 비교 실행
-        cost_calculator = CostCalculator()
-        comparison_result = cost_calculator.compare_boms(old_bom, new_bom)
-        
-        # 자재기준정보 삭제된 자재 오류 체크
-        if isinstance(comparison_result, dict) and comparison_result.get('error') == 'missing_materials':
-            missing_materials = comparison_result['missing_materials']
-            error_message = "자재기준정보에서 삭제된 자재가 BOM에 포함되어 있어 분석을 진행할 수 없습니다:\n\n"
-            for material in missing_materials:
-                error_message += f"• {material['material_code']} ({material['material_name']})\n"
-                if material['parent_code']:
-                    error_message += f"  상위: {material['parent_code']}\n"
-            error_message += "\n자재기준정보를 업데이트한 후 다시 시도해주세요."
-            
-            flash(error_message, 'error')
+        try:
+            cost_calculator = CostCalculator()
+            comparison_result = cost_calculator.compare_boms(old_bom, new_bom)
+        except Exception as e:
+            flash(f'BOM 비교 중 오류가 발생했습니다: {str(e)}', 'error')
             return redirect(url_for('compare'))
+        
+        # 자재기준정보 삭제된 자재 오류 체크는 제거 (경고만 표시)
+        # 분석 결과가 오류인 경우만 처리
+        if isinstance(comparison_result, dict) and comparison_result.get('error'):
+            error_type = comparison_result.get('error')
+            if error_type == 'calculation_failed':
+                flash(comparison_result.get('message', 'BOM 계산 중 오류가 발생했습니다.'), 'error')
+                return redirect(url_for('compare'))
         
         # 분석 결과 자동 저장
         if comparison_result:
