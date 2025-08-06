@@ -1,45 +1,84 @@
 #!/usr/bin/env python3
-"""컬럼 매핑 테스트 스크립트"""
 
-import sys
+import pandas as pd
 import os
-sys.path.append('.')
+from app import app, db
+from models import BOMUpload, BOMItem
 
-from utils.excel_handler import ExcelHandler
-from utils.bom_parser import BOMParser
-
-def test_material_master():
-    """자재기준정보 파일 테스트"""
-    print("=== 자재기준정보 파일 테스트 ===")
-    try:
-        handler = ExcelHandler()
-        with open('attached_assets/일광_단가표_1754378240908.xlsx', 'rb') as f:
-            result = handler.process_material_master(f)
+def analyze_parent_child_structure():
+    """Parent-Child 관계 구조 분석"""
+    
+    with app.app_context():
+        # New BOM (ID=9) 구조 분석
+        new_bom = BOMUpload.query.get(9)
+        if not new_bom:
+            print("New BOM (ID=9)를 찾을 수 없습니다.")
+            return
             
-        print(f"처리된 자재 개수: {len(result)}")
-        print("첫 3개 자료:")
-        for i, item in enumerate(result[:3]):
-            print(f"  {i+1}. {item}")
-            
-    except Exception as e:
-        print(f"오류: {e}")
-
-def test_bom_file(filename, description):
-    """BOM 파일 테스트"""
-    print(f"\n=== {description} 테스트 ===")
-    try:
-        parser = BOMParser()
-        result = parser.parse_bom_file(f'attached_assets/{filename}')
+        # ID 순서로 정렬 (엑셀 원본 순서 유지)
+        bom_items = BOMItem.query.filter_by(upload_id=9).order_by(BOMItem.id).all()
         
-        print(f"처리된 BOM 항목 개수: {len(result)}")
-        print("첫 5개 항목:")
-        for i, item in enumerate(result[:5]):
-            print(f"  {i+1}. Level:{item['level']}, 품번:{item['material_code']}, 품명:{item['material_name']}, 수량:{item['quantity']}")
+        print("=== New BOM Parent-Child 구조 분석 ===")
+        print(f"총 {len(bom_items)}개 항목")
+        
+        # Level별로 그룹화
+        levels = {}
+        parent_child_map = {}
+        
+        for item in bom_items:
+            level = item.level or 0
+            if level not in levels:
+                levels[level] = []
+            levels[level].append(item)
             
-    except Exception as e:
-        print(f"오류: {e}")
+            # Parent-Child 관계 매핑
+            if item.parent_code:
+                if item.parent_code not in parent_child_map:
+                    parent_child_map[item.parent_code] = []
+                parent_child_map[item.parent_code].append(item.material_code)
+        
+        print(f"\n=== Level별 구조 ===")
+        for level in sorted(levels.keys()):
+            print(f"Level {level}: {len(levels[level])}개 항목")
+            for item in levels[level]:
+                indent = "  " * level
+                parent_info = f" (부모: {item.parent_code})" if item.parent_code else ""
+                print(f"{indent}- {item.material_code}: {item.material_name}{parent_info}")
+        
+        print(f"\n=== Phantom 자재들 ===")
+        phantom_materials = ['MOTORSET075-1', 'MOTORSET075-2', '52004000-S01', '52004055-S02']
+        
+        for phantom in phantom_materials:
+            if phantom in parent_child_map:
+                print(f"\n{phantom}:")
+                for child in parent_child_map[phantom]:
+                    child_item = next((item for item in bom_items if item.material_code == child), None)
+                    if child_item:
+                        print(f"  └─ {child}: {child_item.material_name}")
+            else:
+                print(f"\n{phantom}: 하위 자재 없음")
+        
+        print(f"\n=== 문제 확인: MOTORSET075-1과 MOTORSET075-2 ===")
+        motorset1_items = [item for item in bom_items if item.material_code == 'MOTORSET075-1']
+        motorset2_items = [item for item in bom_items if item.material_code == 'MOTORSET075-2']
+        
+        print(f"MOTORSET075-1: {len(motorset1_items)}개 발견")
+        for item in motorset1_items:
+            print(f"  - Level: {item.level}, Parent: {item.parent_code}, ID: {item.id}")
+        
+        print(f"MOTORSET075-2: {len(motorset2_items)}개 발견")  
+        for item in motorset2_items:
+            print(f"  - Level: {item.level}, Parent: {item.parent_code}, ID: {item.id}")
+        
+        # 113011-000003과 113182-000026/032 분석
+        print(f"\n=== 문제가 된 하위 자재들 ===")
+        target_materials = ['113011-000003', '113182-000026', '113182-000032']
+        
+        for material in target_materials:
+            items = [item for item in bom_items if item.material_code == material]
+            print(f"{material}: {len(items)}개 발견")
+            for item in items:
+                print(f"  - Level: {item.level}, Parent: {item.parent_code}, ID: {item.id}")
 
 if __name__ == "__main__":
-    test_material_master()
-    test_bom_file('Old_BOM_1754378240908.xlsx', 'Old BOM')
-    test_bom_file('New_BOM_1754378240907.xlsx', 'New BOM')
+    analyze_parent_child_structure()
