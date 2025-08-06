@@ -205,7 +205,9 @@ class CostCalculator:
             if new_item.material_code in old_items_set:
                 # Old BOM에 존재하는 자재 - 변경사항 확인
                 old_item = old_items_map.get(new_item.material_code)
-                
+                if not old_item:
+                    continue
+                    
                 quantity_changed = abs(old_item['quantity'] - new_item.quantity) > 0.001
                 price_changed = abs(old_item['unit_price'] - unit_price) > 0.001
                 
@@ -257,9 +259,14 @@ class CostCalculator:
                 rollup_cost = total_cost
                 if new_item.level == 1:
                     # 1레벨 항목은 계산된 final_total_cost를 사용
-                    new_total_calculated, new_items_calculated = self.calculate_bom_cost(new_bom)
-                    if new_item.material_code in new_items_calculated:
-                        rollup_cost = new_items_calculated[new_item.material_code]['total_cost']
+                    try:
+                        new_total_calculated, new_items_calculated = self.calculate_bom_cost(new_bom)
+                        if new_item.material_code in new_items_calculated:
+                            new_item_data = new_items_calculated[new_item.material_code]
+                            rollup_cost = new_item_data.get('total_cost', 0) if isinstance(new_item_data, dict) else 0
+                    except Exception:
+                        # 계산 실패 시 기본값 사용
+                        rollup_cost = total_cost
                 
                 diff = {
                     'material_code': new_item.material_code,
@@ -315,27 +322,41 @@ class CostCalculator:
         all_differences = differences + deleted_differences
         
         # 각 BOM의 총 원가 계산
-        old_total_cost, old_items_calculated = self.calculate_bom_cost(old_bom)
-        new_total_cost, new_items_calculated = self.calculate_bom_cost(new_bom)
+        try:
+            old_total_cost, old_items_calculated = self.calculate_bom_cost(old_bom)
+            new_total_cost, new_items_calculated = self.calculate_bom_cost(new_bom)
+        except Exception as e:
+            return {
+                'error': 'calculation_failed',
+                'message': f'BOM 원가 계산 중 오류가 발생했습니다: {str(e)}'
+            }
         
         # 1레벨 항목들의 롤업된 총원가를 differences에 반영
         for diff in differences:
             if diff['level'] == 1 and diff['material_code'] in new_items_calculated:
-                rollup_total = new_items_calculated[diff['material_code']]['total_cost']
+                new_item_data = new_items_calculated[diff['material_code']]
+                if isinstance(new_item_data, dict):
+                    rollup_total = new_item_data.get('total_cost', 0)
+                else:
+                    rollup_total = 0
                 diff['new_total_cost'] = rollup_total
                 if diff['change_type'] == 'added':
                     diff['cost_diff'] = rollup_total
                 elif diff['change_type'] in ['unchanged', 'quantity_changed', 'price_changed']:
-                    old_rollup = old_items_calculated.get(diff['material_code'], {}).get('total_cost', 0)
+                    old_item_data = old_items_calculated.get(diff['material_code'], {})
+                    old_rollup = old_item_data.get('total_cost', 0) if isinstance(old_item_data, dict) else 0
                     diff['old_total_cost'] = old_rollup
                     diff['cost_diff'] = rollup_total - old_rollup
         
         # 통계 계산
+        old_cost = float(old_total_cost) if old_total_cost is not None else 0.0
+        new_cost = float(new_total_cost) if new_total_cost is not None else 0.0
+        
         stats = {
-            'total_old_cost': old_total_cost,
-            'total_new_cost': new_total_cost,
-            'cost_difference': new_total_cost - old_total_cost,
-            'cost_difference_percentage': ((new_total_cost - old_total_cost) / old_total_cost * 100) if old_total_cost > 0 else 0,
+            'total_old_cost': old_cost,
+            'total_new_cost': new_cost,
+            'cost_difference': new_cost - old_cost,
+            'cost_difference_percentage': ((new_cost - old_cost) / old_cost * 100) if old_cost > 0 else 0,
             'added_items_count': len([d for d in all_differences if d['change_type'] == 'added']),
             'deleted_items_count': len([d for d in all_differences if d['change_type'] == 'deleted']),
             'changed_items_count': len([d for d in all_differences if 'changed' in d['change_type']])
@@ -366,7 +387,7 @@ class CostCalculator:
             # 자재 단가 조회
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
-                is_active=True
+                active=True
             ).first()
             
             unit_price = item.unit_price or (material.unit_price if material else 0)
