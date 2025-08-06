@@ -217,7 +217,14 @@ class CostCalculator:
                     }
                     differences.append(diff)
             else:
-                # New BOM에만 있는 신규 자재
+                # New BOM에만 있는 신규 자재 - 1레벨이면 롤업된 총원가 표시
+                rollup_cost = total_cost
+                if new_item.level == 1:
+                    # 1레벨 항목은 계산된 final_total_cost를 사용
+                    new_total_calculated, new_items_calculated = self.calculate_bom_cost(new_bom)
+                    if new_item.material_code in new_items_calculated:
+                        rollup_cost = new_items_calculated[new_item.material_code]['total_cost']
+                
                 diff = {
                     'material_code': new_item.material_code,
                     'material_name': new_item.material_name,
@@ -229,10 +236,10 @@ class CostCalculator:
                     'old_total_cost': 0,
                     'new_quantity': new_item.quantity,
                     'new_unit_price': unit_price,
-                    'new_total_cost': total_cost,
+                    'new_total_cost': rollup_cost,
                     'quantity_diff': new_item.quantity,
                     'price_diff': unit_price,
-                    'cost_diff': total_cost
+                    'cost_diff': rollup_cost
                 }
                 differences.append(diff)
             
@@ -266,6 +273,18 @@ class CostCalculator:
         # 각 BOM의 총 원가 계산
         old_total_cost, old_items_calculated = self.calculate_bom_cost(old_bom)
         new_total_cost, new_items_calculated = self.calculate_bom_cost(new_bom)
+        
+        # 1레벨 항목들의 롤업된 총원가를 differences에 반영
+        for diff in differences:
+            if diff['level'] == 1 and diff['material_code'] in new_items_calculated:
+                rollup_total = new_items_calculated[diff['material_code']]['total_cost']
+                diff['new_total_cost'] = rollup_total
+                if diff['change_type'] == 'added':
+                    diff['cost_diff'] = rollup_total
+                elif diff['change_type'] in ['unchanged', 'quantity_changed', 'price_changed']:
+                    old_rollup = old_items_calculated.get(diff['material_code'], {}).get('total_cost', 0)
+                    diff['old_total_cost'] = old_rollup
+                    diff['cost_diff'] = rollup_total - old_rollup
         
         # 통계 계산
         stats = {
