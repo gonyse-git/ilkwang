@@ -38,6 +38,9 @@ def login():
         
         app.logger.debug(f'Login attempt - Username: {username}, Password provided: {bool(password)}')
         app.logger.debug(f'Form data: {dict(request.form)}')
+        app.logger.debug(f'Request headers: {dict(request.headers)}')
+        app.logger.debug(f'Session before login: {dict(session)}')
+        app.logger.debug(f'Cookies: {request.cookies}')
         
         if not username or not password:
             flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
@@ -58,7 +61,9 @@ def login():
                 session['logged_in'] = True
                 session['user_id'] = user.id
                 flash(f'{user.name}님, 환영합니다!', 'success')
-                app.logger.debug(f'Login successful for: {username}, redirecting to compare')
+                app.logger.debug(f'Login successful for: {username}, redirecting to dashboard')
+                app.logger.debug(f'Session after login: {dict(session)}')
+                app.logger.debug(f'User authenticated: {user.is_authenticated}')
                 print(f"로그인 성공: {username} -> {user.name}")
                 return redirect(url_for('dashboard'))
             else:
@@ -69,7 +74,7 @@ def login():
             app.logger.debug(f'Login failed: User not found - {username}')
     
     app.logger.debug('Rendering login template')
-    return render_template('ultra_simple_login.html')
+    return render_template('basic_login.html')
 
 @app.route('/direct_login')
 def direct_login():
