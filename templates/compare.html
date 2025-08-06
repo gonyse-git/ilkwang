@@ -206,11 +206,14 @@
                     <i data-feather="bar-chart-2" class="me-2"></i>
                     분석 결과 요약
                 </h5>
-                {% if comparison_result and not view_mode %}
-                <button type="button" class="btn btn-success btn-sm" onclick="saveAnalysis()">
-                    <i data-feather="save" class="me-1"></i>분석 결과 저장
-                </button>
-                {% endif %}
+                <div class="d-flex gap-2">
+                    {% if comparison_result and comparison_result.analysis_id %}
+                    <span class="badge bg-success">자동 저장됨</span>
+                    {% endif %}
+                    <a href="{{ url_for('history') }}" class="btn btn-outline-primary btn-sm">
+                        <i data-feather="clock" class="me-1"></i>분석 이력 보기
+                    </a>
+                </div>
             </div>
             <div class="card-body">
                 {% set stats = comparison_result.stats if comparison_result else analysis %}
