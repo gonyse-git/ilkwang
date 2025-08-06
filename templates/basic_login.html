@@ -193,6 +193,30 @@
         // 쿠키 상태 확인
         console.log('Initial cookies:', document.cookie);
         console.log('User agent:', navigator.userAgent);
+        
+        // 자동 테스트 (개발용)
+        let autoTestRun = false;
+        function runAutoTest() {
+            if (autoTestRun) return;
+            autoTestRun = true;
+            
+            console.log('🚀 자동 로그인 테스트 시작...');
+            setTimeout(() => {
+                const form = document.getElementById('loginForm');
+                const btn = document.getElementById('loginBtn');
+                
+                // 값 확인
+                console.log('Username:', document.getElementById('username').value);
+                console.log('Password length:', document.getElementById('password').value.length);
+                
+                // 폼 제출
+                console.log('📤 자동 로그인 시도중...');
+                btn.click();
+            }, 2000);
+        }
+        
+        // 5초 후 자동 테스트 실행
+        setTimeout(runAutoTest, 5000);
     </script>
 </body>
 </html>
