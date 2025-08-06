@@ -25,7 +25,7 @@ class CostCalculator:
             if not material:
                 excluded_materials.append({
                     'material_code': item.material_code,
-                    'material_name': item.material_name,
+                    'material_name': item.material_name or item.material_code,  # 이름이 없으면 코드 사용
                     'parent_code': item.parent_code
                 })
                 continue
@@ -183,7 +183,7 @@ class CostCalculator:
             if not material:
                 excluded_materials.append({
                     'material_code': new_item.material_code,
-                    'material_name': new_item.material_name,
+                    'material_name': new_item.material_name or new_item.material_code,  # 이름이 없으면 코드 사용
                     'parent_code': new_item.parent_code,
                     'reason': '자재기준정보에 존재하지 않음'
                 })
