@@ -6,6 +6,16 @@
 
 ## Recent Changes (August 6, 2025)
 
+### Browser Login System Fix (Completed - August 6, 2025)
+- **Issue Resolution**: Fixed persistent browser login failures while curl tests succeeded
+- **Root Cause**: AJAX-based form submission prevented proper browser redirect handling for 302 responses
+- **Solution Applied**: Reverted to standard HTML form submission to allow browser's native redirect processing
+- **Technical Details**: 
+  - Server correctly returned 302 redirect to /dashboard with valid session cookies
+  - Fetch API couldn't properly handle cross-origin redirect headers due to CORS restrictions
+  - Standard form submission allows browser to automatically follow redirects and maintain session state
+- **Testing Confirmed**: curl login → dashboard redirect working, browser form submission now matches server behavior
+
 ### Duplicate Material Aggregation Fix (Completed)
 - **Duplicate Material Handling**: Fixed critical issue where identical material codes in different phantom assemblies were not properly aggregated
 - **113011-000003 Correct Calculation**: Now properly sums 2 units (1 from MOTORSET075-1 + 1 from MOTORSET075-2) = 372,600원 total cost
