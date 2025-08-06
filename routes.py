@@ -4,6 +4,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from app import app, db
 from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference
+from flask import jsonify
 from utils.excel_handler import ExcelHandler
 from utils.bom_parser import BOMParser
 from utils.cost_calculator import CostCalculator
@@ -758,6 +759,83 @@ def view_analysis(analysis_id):
     return render_template('compare.html', 
                          analysis=analysis,
                          view_mode=True)
+
+@app.route('/delete_analysis/<int:analysis_id>', methods=['DELETE'])
+@login_required
+def delete_analysis(analysis_id):
+    """개별 분석 삭제"""
+    try:
+        analysis = BOMAnalysis.query.get_or_404(analysis_id)
+        
+        # 권한 확인
+        if analysis.analyzed_by != current_user.id:
+            return jsonify({
+                'success': False,
+                'message': '권한이 없습니다.'
+            }), 403
+        
+        analysis_name = analysis.analysis_name
+        
+        # 관련 차이점 데이터 삭제
+        BOMDifference.query.filter_by(analysis_id=analysis_id).delete()
+        
+        # 분석 결과 삭제
+        db.session.delete(analysis)
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} deleted analysis: {analysis_name} (ID: {analysis_id})")
+        
+        return jsonify({
+            'success': True,
+            'message': f'"{analysis_name}" 분석이 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error deleting analysis {analysis_id}: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '분석 삭제 중 오류가 발생했습니다.'
+        }), 500
+
+@app.route('/clear_history', methods=['DELETE'])
+@login_required
+def clear_history():
+    """전체 분석 이력 초기화"""
+    try:
+        # 사용자의 모든 분석 결과 조회
+        user_analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).all()
+        analysis_ids = [analysis.id for analysis in user_analyses]
+        
+        if not analysis_ids:
+            return jsonify({
+                'success': True,
+                'message': '삭제할 분석 이력이 없습니다.'
+            })
+        
+        # 관련 차이점 데이터 삭제
+        BOMDifference.query.filter(BOMDifference.analysis_id.in_(analysis_ids)).delete(synchronize_session=False)
+        
+        # 분석 결과 삭제
+        deleted_count = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).delete()
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} cleared all analysis history: {deleted_count} records deleted")
+        
+        return jsonify({
+            'success': True,
+            'message': f'{deleted_count}개의 분석 이력이 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error clearing analysis history for user {current_user.id}: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '이력 초기화 중 오류가 발생했습니다.'
+        }), 500
 
 @app.errorhandler(404)
 def not_found_error(error):
