@@ -175,9 +175,9 @@
                             </div>
                             <div class="col-12 text-center">
                                 {% if recent_uploads and recent_uploads|length >= 2 %}
-                                <button type="submit" class="btn btn-primary btn-lg px-5">
-                                    <i data-feather="play" class="me-2"></i>
-                                    분석 시작
+                                <button type="submit" class="btn btn-primary btn-lg px-5" id="analyzeBtn">
+                                    <i data-feather="play" class="me-2" id="analyzeIcon"></i>
+                                    <span id="analyzeBtnText">분석 시작</span>
                                 </button>
                                 <a href="{{ url_for('compare') }}" class="btn btn-outline-secondary btn-lg px-4 ms-2">
                                     <i data-feather="settings" class="me-2"></i>
@@ -273,5 +273,64 @@
     transform: translateY(-5px);
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
+
+/* 로딩 애니메이션 */
+.loading-spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
 </style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const analyzeForm = document.querySelector('form[action="{{ url_for("compare") }}"]');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const analyzeIcon = document.getElementById('analyzeIcon');
+    const analyzeBtnText = document.getElementById('analyzeBtnText');
+    
+    if (analyzeForm && analyzeBtn) {
+        analyzeForm.addEventListener('submit', function(e) {
+            // 폼 유효성 검사
+            const oldBomSelect = document.getElementById('old_bom_id');
+            const newBomSelect = document.getElementById('new_bom_id');
+            
+            if (!oldBomSelect.value || !newBomSelect.value) {
+                e.preventDefault();
+                return;
+            }
+            
+            // 로딩 상태로 변경
+            analyzeBtn.disabled = true;
+            analyzeIcon.setAttribute('data-feather', 'loader');
+            analyzeIcon.classList.add('loading-spinner');
+            analyzeBtnText.textContent = '분석 중...';
+            
+            // 아이콘 다시 렌더링
+            feather.replace();
+            
+            // 분석이 오래 걸릴 경우를 대비해 30초 후 버튼 복구
+            setTimeout(function() {
+                if (analyzeBtn.disabled) {
+                    analyzeBtn.disabled = false;
+                    analyzeIcon.setAttribute('data-feather', 'play');
+                    analyzeIcon.classList.remove('loading-spinner');
+                    analyzeBtnText.textContent = '분석 시작';
+                    feather.replace();
+                }
+            }, 30000);
+        });
+    }
+});
+</script>
 {% endblock %}
