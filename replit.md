@@ -6,7 +6,14 @@
 
 ## Recent Changes (August 6, 2025)
 
-### Critical BOM Comparison Logic Fix
+### Hierarchical Cost Rollup Calculation Fix (Completed)
+- **Parent-Child Relationship Fix**: Fixed hierarchical rollup calculation to properly respect parent-child relationships from New BOM structure
+- **Accurate Cost Calculation**: VAVA909 now correctly calculates as 25,200원 (4 × 6,300), 52004055-S02 correctly shows 2,547,300원 rollup total
+- **New BOM Structure Preservation**: Maintains original Excel file order to preserve exact parent-child relationships for accurate cost rollup
+- **Level-based Rollup**: Bottom-up calculation from highest level to lowest level, with proper direct-child-only accumulation
+- **UI Enhancement**: Added "롤업" indicator for parent materials with zero unit price but positive total cost from children
+
+### Critical BOM Comparison Logic Fix (Completed)
 - **New BOM-based comparison**: Changed BOM comparison logic from Old BOM basis to New BOM Level structure basis
 - **Level structure foundation**: All cost roll-up calculations now use New BOM's hierarchical Level structure
 - **Proper hierarchy handling**: New BOM provides the structural foundation for accurate hierarchical cost calculations
