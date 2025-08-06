@@ -61,6 +61,20 @@
 - **Analysis categories**: Common materials, new materials (New BOM only), and deleted materials properly categorized
 - **Level-based sorting**: All comparison results sorted by New BOM's Level hierarchy for proper cost roll-up
 
+### BOM Comparison Logic Fix (Completed - August 6, 2025)
+- **Critical Issue Fixed**: New materials were incorrectly classified as "unchanged" instead of "added"
+- **Root Cause**: Comparison logic only checked material_code existence in old_items_map, not actual Old BOM presence
+- **Solution Applied**: Added `old_items_set` to accurately track materials that actually exist in Old BOM
+- **Precise Classification**: New BOM materials not in `old_items_set` are now correctly marked as "added"
+- **Test Case**: MWO-POC1210-1, MWO-POC1210-2, MWO-POC1211-1, MWO-POC1211-2 now properly classified as "신규 추가"
+
+### Automatic Analysis Saving (Completed - August 6, 2025)
+- **Auto-save Implementation**: BOM comparison results automatically saved to analysis history
+- **Timestamped Naming**: Analysis names auto-generated as "BOM 비교 분석 - YYYYMMDD_HHMMSS"
+- **Complete Data Storage**: Saves summary statistics, change counts, and detailed differences
+- **Visual Feedback**: "자동 저장됨" badge displayed when analysis is auto-saved
+- **Seamless Integration**: Analysis results immediately available in history without manual save
+
 ### Analysis History UI Enhancement (Completed - August 6, 2025)
 - **List Format Conversion**: Converted analysis history from box-style cards to table list format
 - **Individual Analysis Display**: Each BOM analysis now shows as single row instead of cumulative totals

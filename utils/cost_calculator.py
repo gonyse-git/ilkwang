@@ -122,7 +122,10 @@ class CostCalculator:
         
         # Old BOM을 자재코드별로 매핑 (중복 자재 합산)
         old_items_map = {}
+        old_items_set = set()  # Old BOM에 존재하는 모든 자재 코드 추적
         for item in old_bom_items:
+            old_items_set.add(item.material_code)  # 실제로 Old BOM에 존재하는 자재 추적
+            
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
                 active=True
@@ -165,11 +168,11 @@ class CostCalculator:
             
             total_cost = new_item.quantity * unit_price
             
-            # Old BOM에서 해당 자재 찾기
-            old_item = old_items_map.get(new_item.material_code)
-            
-            if old_item:
-                # 기존 자재 - 변경사항 확인
+            # Old BOM에 실제로 존재하는지 확인 (자재 코드 기준)
+            if new_item.material_code in old_items_set:
+                # Old BOM에 존재하는 자재 - 변경사항 확인
+                old_item = old_items_map.get(new_item.material_code)
+                
                 quantity_changed = abs(old_item['quantity'] - new_item.quantity) > 0.001
                 price_changed = abs(old_item['unit_price'] - unit_price) > 0.001
                 
