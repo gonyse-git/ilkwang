@@ -567,6 +567,63 @@ def compare():
         # 비교 실행
         cost_calculator = CostCalculator()
         comparison_result = cost_calculator.compare_boms(old_bom, new_bom)
+        
+        # 분석 결과 자동 저장
+        if comparison_result:
+            try:
+                from datetime import datetime
+                analysis_name = f"BOM 비교 분석 - {datetime.now().strftime('%Y%m%d_%H%M%S')}"
+                
+                analysis = BOMAnalysis()
+                analysis.analysis_name = analysis_name
+                analysis.old_bom_id = old_bom_id
+                analysis.new_bom_id = new_bom_id
+                analysis.analyzed_by = current_user.id
+                analysis.total_old_cost = comparison_result.get('old_total_cost', 0)
+                analysis.total_new_cost = comparison_result.get('new_total_cost', 0)
+                analysis.cost_difference = comparison_result.get('cost_difference', 0)
+                
+                # 변경 항목 수 계산
+                added_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'added'])
+                deleted_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'deleted'])
+                changed_count = len([d for d in comparison_result.get('differences', []) if d.get('change_type') == 'changed'])
+                
+                analysis.added_items_count = added_count
+                analysis.deleted_items_count = deleted_count
+                analysis.changed_items_count = changed_count
+                
+                db.session.add(analysis)
+                db.session.commit()
+                
+                # 차이점 상세 정보 저장
+                for diff_data in comparison_result.get('differences', []):
+                    difference = BOMDifference()
+                    difference.analysis_id = analysis.id
+                    difference.material_code = diff_data.get('material_code', '')
+                    difference.material_name = diff_data.get('material_name', '')
+                    difference.change_type = diff_data.get('change_type', '')
+                    difference.level = diff_data.get('level', 0)
+                    difference.old_quantity = diff_data.get('old_quantity', 0)
+                    difference.old_unit_price = diff_data.get('old_unit_price', 0)
+                    difference.old_total_cost = diff_data.get('old_total_cost', 0)
+                    difference.new_quantity = diff_data.get('new_quantity', 0)
+                    difference.new_unit_price = diff_data.get('new_unit_price', 0)
+                    difference.new_total_cost = diff_data.get('new_total_cost', 0)
+                    difference.quantity_diff = diff_data.get('quantity_diff', 0)
+                    difference.price_diff = diff_data.get('price_diff', 0)
+                    difference.cost_diff = diff_data.get('cost_diff', 0)
+                    db.session.add(difference)
+                
+                db.session.commit()
+                comparison_result['analysis_id'] = analysis.id
+                
+                app.logger.info(f"분석 결과가 자동 저장되었습니다. Analysis ID: {analysis.id}")
+                flash(f'분석 결과가 자동으로 저장되었습니다: {analysis_name}', 'info')
+                
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"분석 결과 자동 저장 중 오류: {str(e)}")
+                flash('분석 결과 자동 저장 중 오류가 발생했지만 비교 결과는 정상적으로 표시됩니다.', 'warning')
     
     return render_template('compare.html', 
                          bom_uploads=bom_uploads, 
