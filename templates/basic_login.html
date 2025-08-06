@@ -181,12 +181,18 @@
             const password = document.getElementById('password').value;
             console.log('Username:', username);
             console.log('Password length:', password.length);
+            console.log('Form action:', this.action);
+            console.log('Current cookies:', document.cookie);
             
             // 버튼 상태 변경
             const btn = document.getElementById('loginBtn');
             btn.disabled = true;
             btn.textContent = '로그인 중...';
         });
+        
+        // 쿠키 상태 확인
+        console.log('Initial cookies:', document.cookie);
+        console.log('User agent:', navigator.userAgent);
     </script>
 </body>
 </html>
