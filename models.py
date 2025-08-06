@@ -8,12 +8,17 @@ class User(UserMixin, db.Model):
     __tablename__ = 'users'
     
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(80), unique=True, nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False)
-    password_hash = db.Column(db.String(256), nullable=False)
+    name = db.Column(db.String(100), nullable=False)  # 이름
+    username = db.Column(db.String(80), unique=True, nullable=False)  # 아이디
+    password_hash = db.Column(db.String(256), nullable=False)  # 비밀번호
+    department = db.Column(db.String(100))  # 부서명
+    email = db.Column(db.String(120))  # 이메일
+    phone = db.Column(db.String(20))  # 전화번호
+    upload_permission = db.Column(db.String(10), default='allowed')  # 업로드 허용/차단
+    view_permission = db.Column(db.String(10), default='allowed')  # 조회 실행/차단
     role = db.Column(db.String(20), default='user')  # admin, user
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
     active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # 관계
     material_uploads = db.relationship('MaterialMaster', backref='uploaded_by_user', lazy=True)
