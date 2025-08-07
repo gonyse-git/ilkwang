@@ -4,7 +4,7 @@ from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 
 class User(UserMixin, db.Model):
-    """사용자 모델"""
+    """사용자 모델 - 단순화된 RBAC 구조"""
     __tablename__ = 'users'
     
     id = db.Column(db.Integer, primary_key=True)
@@ -14,16 +14,30 @@ class User(UserMixin, db.Model):
     department = db.Column(db.String(100))  # 부서명
     email = db.Column(db.String(120))  # 이메일
     phone = db.Column(db.String(20))  # 전화번호
-    upload_permission = db.Column(db.String(10), default='allowed')  # 업로드 허용/차단
-    view_permission = db.Column(db.String(10), default='allowed')  # 조회 실행/차단
     role = db.Column(db.String(20), default='user')  # admin, user
-    active = db.Column(db.Boolean, default=True)
+    active = db.Column(db.Boolean, default=True)  # 계정 활성 상태
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # 관계
     material_uploads = db.relationship('MaterialMaster', backref='uploaded_by_user', lazy=True)
     bom_uploads = db.relationship('BOMUpload', backref='uploaded_by_user', lazy=True)
     analyses = db.relationship('BOMAnalysis', backref='analyzed_by_user', lazy=True)
+    
+    def is_admin(self):
+        """관리자 권한 확인"""
+        return self.role == 'admin'
+    
+    def can_create(self):
+        """생성 권한 확인"""
+        return self.active and (self.role == 'admin' or self.role == 'user')
+    
+    def can_delete(self):
+        """삭제 권한 확인"""
+        return self.active and self.role == 'admin'
+    
+    def can_modify_master_data(self):
+        """기준정보 수정 권한 확인"""
+        return self.active and self.role == 'admin'
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -131,7 +145,7 @@ class BOMAnalysis(db.Model):
     # 관계
     old_bom = db.relationship('BOMUpload', foreign_keys=[old_bom_id], backref='old_analyses')
     new_bom = db.relationship('BOMUpload', foreign_keys=[new_bom_id], backref='new_analyses')
-    analyzer = db.relationship('User')
+    analyzer = db.relationship('User', overlaps="analyses,analyzed_by_user")
     equipment = db.relationship('Equipment', back_populates='bom_analyses')
     differences = db.relationship('BOMDifference', backref='analysis', lazy=True, cascade='all, delete-orphan')
     

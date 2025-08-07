@@ -17,201 +17,62 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지 - 테스트를 위해 대시보드로 우회"""
-    try:
-        # 테스트를 위해 기본 admin 사용자로 자동 로그인
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Auto-login successful for user: {admin_user.username}")
-            else:
-                app.logger.error("Admin user not found for auto-login")
-                return "Admin user not found. Please create an admin user first.", 500
-        
+    """메인 페이지"""
+    if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
-    except Exception as e:
-        app.logger.error(f"Error in index route: {str(e)}")
-        return f"Error: {str(e)}", 500
+    else:
+        return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """로그인 페이지"""
-    app.logger.debug(f'Login route accessed - Method: {request.method}')
-    
     if current_user.is_authenticated:
-        app.logger.debug(f'User already authenticated: {current_user.username}')
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
         
-        app.logger.debug(f'Login attempt - Username: {username}, Password provided: {bool(password)}')
-        app.logger.debug(f'Form data: {dict(request.form)}')
-        app.logger.debug(f'Request headers: {dict(request.headers)}')
-        app.logger.debug(f'Session before login: {dict(session)}')
-        app.logger.debug(f'Cookies: {request.cookies}')
-        
         if not username or not password:
             flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
-            app.logger.debug('Login failed: Missing credentials')
-            return render_template('new_login.html')
+            return render_template('login.html')
         
         user = User.query.filter_by(username=username, active=True).first()
-        app.logger.debug(f'User lookup result: {user is not None}')
         
-        if user:
-            app.logger.debug(f'User found - ID: {user.id}, Name: {user.name}, Active: {user.active}')
-            password_check = user.check_password(password)
-            app.logger.debug(f'Password check result: {password_check}')
-            
-            if password_check:
-                login_user(user, remember=True)
-                session.permanent = True
-                session['logged_in'] = True
-                session['user_id'] = user.id
-                flash(f'{user.name}님, 환영합니다!', 'success')
-                app.logger.debug(f'Login successful for: {username}, redirecting to dashboard')
-                app.logger.debug(f'Session after login: {dict(session)}')
-                app.logger.debug(f'User authenticated: {user.is_authenticated}')
-                print(f"로그인 성공: {username} -> {user.name}")
-                return redirect(url_for('dashboard'))
-            else:
-                flash('잘못된 비밀번호입니다.', 'error')
-                app.logger.debug(f'Login failed: Wrong password for {username}')
-        else:
-            flash('존재하지 않는 아이디입니다.', 'error')
-            app.logger.debug(f'Login failed: User not found - {username}')
-    
-    app.logger.debug('Rendering login template')
-    return render_template('basic_login.html')
-
-@app.route('/direct_login')
-def direct_login():
-    """직접 로그인 테스트 페이지"""
-    return render_template('direct_login.html')
-
-@app.route('/simple_test_login', methods=['GET', 'POST'])
-def simple_test_login():
-    """간단한 로그인 테스트"""
-    if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        
-        print(f"테스트 로그인 시도: {username} / {password}")
-        
-        user = User.query.filter_by(username=username, active=True).first()
         if user and user.check_password(password):
             login_user(user, remember=True)
-            flash(f'로그인 성공! {user.name}님 환영합니다!', 'success')
-            return redirect(url_for('compare'))
+            flash(f'{user.name}님, 환영합니다!', 'success')
+            return redirect(url_for('dashboard'))
         else:
-            flash('로그인 실패!', 'error')
+            flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
     
-    return render_template('simple_login_test.html')
+    return render_template('login.html')
+
+
 
 @app.route('/dashboard')
+@login_required
 def dashboard():
-    """대시보드 - 메인 페이지 (테스트용 로그인 검증 비활성화)"""
+    """대시보드 - 메인 페이지"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Dashboard auto-login for user: {admin_user.username}")
-            else:
-                app.logger.error("Admin user not found in dashboard")
-                return "Admin user not found. Please create an admin user first.", 500
+        # 대시보드 데이터 수집
+        total_materials = MaterialMaster.query.filter_by(active=True).count()
+        total_bom_files = BOMUpload.query.count()
+        total_analyses = BOMAnalysis.query.count()
+        total_equipments = Equipment.query.filter_by(active=True).count()
+        recent_analyses = BOMAnalysis.query.order_by(BOMAnalysis.analysis_date.desc()).limit(5).all()
         
-        return render_template('dashboard.html')
+        return render_template('dashboard.html', 
+                             total_materials=total_materials,
+                             total_bom_files=total_bom_files,
+                             total_analyses=total_analyses,
+                             total_equipments=total_equipments,
+                             recent_analyses=recent_analyses)
     except Exception as e:
         app.logger.error(f"Error in dashboard route: {str(e)}")
         return f"Dashboard Error: {str(e)}", 500
 
-@app.route('/debug_login', methods=['GET', 'POST'])
-def debug_login():
-    """디버그 로그인 페이지"""
-    if current_user.is_authenticated:
-        app.logger.debug(f'User already authenticated in debug_login: {current_user.username}')
-        return redirect(url_for('dashboard'))
-    
-    if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        
-        app.logger.debug(f'Debug login attempt - Username: {username}, Password length: {len(password) if password else 0}')
-        app.logger.debug(f'Request headers: {dict(request.headers)}')
-        app.logger.debug(f'Request cookies: {dict(request.cookies)}')
-        
-        if not username or not password:
-            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
-            return render_template('debug_login.html')
-        
-        user = User.query.filter_by(username=username).first()
-        app.logger.debug(f'User lookup result: {user is not None}')
-        
-        if user:
-            app.logger.debug(f'User found - ID: {user.id}, Active: {user.active}')
-            password_check = user.check_password(password)
-            app.logger.debug(f'Password check result: {password_check}')
-            
-            if password_check and user.active:
-                # 강제 로그인
-                session.clear()
-                login_user(user, remember=True, force=True)
-                session.permanent = True
-                session['debug_login'] = True
-                
-                flash(f'디버그 로그인 성공: {user.username}님!', 'success')
-                app.logger.debug(f'Debug login successful for user: {username}')
-                app.logger.debug(f'Session after debug login: {dict(session)}')
-                
-                return redirect(url_for('dashboard'))
-            else:
-                flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-                app.logger.debug(f'Debug login failed for user: {username}')
-        else:
-            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-            app.logger.debug(f'Debug login failed: User not found - {username}')
-    
-    return render_template('debug_login.html')
 
-@app.route('/simple_login', methods=['GET', 'POST'])
-def simple_login():
-    """간단한 로그인 페이지 (테스트용)"""
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
-    
-    if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        
-        app.logger.debug(f'Simple login attempt: {username}')
-        
-        if not username or not password:
-            flash('사용자명과 비밀번호를 모두 입력해주세요.', 'error')
-            return render_template('simple_login.html')
-        
-        user = User.query.filter_by(username=username).first()
-        app.logger.debug(f'User found: {user is not None}')
-        
-        if user:
-            app.logger.debug(f'Password check: {user.check_password(password)}')
-            app.logger.debug(f'User active: {user.active}')
-        
-        if user and user.check_password(password) and user.active:
-            login_user(user, remember=True)
-            session.permanent = True
-            flash(f'{user.username}님, 환영합니다!', 'success')
-            app.logger.debug(f'Login successful for: {username}')
-            return redirect(url_for('dashboard'))
-        else:
-            flash('잘못된 사용자명 또는 비밀번호입니다.', 'error')
-            app.logger.debug(f'Login failed for user: {username}')
-    
-    return render_template('simple_login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -246,6 +107,7 @@ def register():
         # 새 사용자 생성
         user = User()
         user.username = username
+        user.name = username  # 이름 필드 설정
         user.email = email
         user.set_password(password)
         
@@ -321,8 +183,7 @@ def user_management():
                 user.department = request.form.get('department')
                 user.email = request.form.get('email')
                 user.phone = request.form.get('phone')
-                user.upload_permission = request.form.get('upload_permission')
-                user.view_permission = request.form.get('view_permission')
+                user.role = request.form.get('role')
                 
                 # 비밀번호 변경 (입력된 경우에만)
                 new_password = request.form.get('password')
@@ -349,31 +210,21 @@ def user_management():
     return render_template('user_management.html', users=users)
 
 @app.route('/material_master', methods=['GET', 'POST'])
+@login_required
 def material_master():
-    """자재기준정보 관리 페이지 (테스트용 로그인 검증 비활성화)"""
-    # 테스트를 위해 로그인 검증 임시 비활성화
-    if not current_user.is_authenticated:
-        admin_user = User.query.filter_by(username='admin').first()
-        if admin_user:
-            login_user(admin_user, remember=True)
+    """자재기준정보 관리 페이지 - 모든 사용자가 조회 가능, Admin만 수정 가능"""
     
     if request.method == 'POST':
         return handle_material_upload()
     
-    # 현재 활성화된 자재기준정보 조회 (가장 최근 상태)
-    materials = MaterialMaster.query.filter_by(
-        uploaded_by=current_user.id,
-        active=True
-    ).order_by(MaterialMaster.material_code).all()
+    # 모든 사용자가 모든 자재기준정보를 볼 수 있음
+    materials = MaterialMaster.query.filter_by(active=True).order_by(MaterialMaster.material_code).all()
     
     # 최근 업로드에서 삭제된 항목도 포함 (변경사항 표시용)
-    latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).filter_by(
-        uploaded_by=current_user.id
-    ).scalar()
+    latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).scalar()
     
     if latest_upload:
         deleted_materials = MaterialMaster.query.filter_by(
-            uploaded_by=current_user.id,
             upload_date=latest_upload,
             change_type='deleted',
             active=False
@@ -383,14 +234,20 @@ def material_master():
     return render_template('material_master.html', materials=materials)
 
 @app.route('/material_master/reset', methods=['POST'])
+@login_required
 def reset_material_master():
-    """자재기준정보 초기화"""
+    """자재기준정보 초기화 - Admin만 가능"""
     try:
-        # 현재 사용자의 모든 자재기준정보 삭제
-        deleted_count = MaterialMaster.query.filter_by(uploaded_by=current_user.id).delete()
+        # Admin만 초기화 가능
+        if not current_user.can_modify_master_data():
+            flash('관리자만 자재기준정보를 초기화할 수 있습니다.', 'error')
+            return redirect(url_for('material_master'))
+        
+        # 모든 자재기준정보 삭제
+        deleted_count = MaterialMaster.query.delete()
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} reset material master data: {deleted_count} records deleted")
+        app.logger.info(f"Admin {current_user.id} reset material master data: {deleted_count} records deleted")
         
         return jsonify({
             'success': True,
@@ -567,20 +424,17 @@ def bom_upload():
     return handle_bom_upload()
 
 @app.route('/compare', methods=['GET', 'POST'])
+@login_required
 def compare():
-    """BOM 비교 페이지 (테스트용 로그인 검증 비활성화)"""
-    # 테스트를 위해 로그인 검증 임시 비활성화
-    if not current_user.is_authenticated:
-        admin_user = User.query.filter_by(username='admin').first()
-        if admin_user:
-            login_user(admin_user, remember=True)
+    """BOM 비교분석 페이지 - 초기화된 상태로 시작"""
     if request.method == 'POST':
         return handle_bom_upload()
     
-    # 사용자의 BOM 업로드 목록 조회
-    bom_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).all()
-    # 사용자의 설비 목록 조회
-    equipments = Equipment.query.filter_by(created_by=current_user.id, active=True).order_by(Equipment.created_at.desc()).all()
+    # BOM 분석 메뉴 진입 시 항상 초기화된 상태로 시작
+    # 전체 BOM 업로드 목록 조회 (모든 사용자가 모든 파일 볼 수 있음)
+    bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
+    # 전체 설비 목록 조회 (모든 사용자가 모든 설비 볼 수 있음)
+    equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
     
     old_bom_id = request.args.get('old_bom_id', type=int)
     new_bom_id = request.args.get('new_bom_id', type=int)
@@ -593,10 +447,7 @@ def compare():
         old_bom = BOMUpload.query.get_or_404(old_bom_id)
         new_bom = BOMUpload.query.get_or_404(new_bom_id)
         
-        # 권한 확인
-        if old_bom.uploaded_by != current_user.id or new_bom.uploaded_by != current_user.id:
-            flash('권한이 없습니다.', 'error')
-            return redirect(url_for('compare'))
+        # 모든 사용자가 모든 BOM 파일을 비교할 수 있음 (권한 확인 제거)
         
         # 비교 실행
         try:
@@ -788,22 +639,14 @@ def delete_bom(bom_id):
         }), 500
 
 @app.route('/history')
+@login_required
 def history():
-    """분석 이력 페이지 (테스트용 로그인 검증 비활성화)"""
+    """분석 이력 페이지 - 모든 사용자가 모든 이력 조회 가능"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"History auto-login for user: {admin_user.username}")
-            else:
-                app.logger.error("Admin user not found in history")
-                return "Admin user not found. Please create an admin user first.", 500
         
         page = request.args.get('page', 1, type=int)
-        analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id)\
-                                   .order_by(BOMAnalysis.analysis_date.desc())\
+        # 모든 사용자가 모든 분석 이력을 볼 수 있음
+        analyses = BOMAnalysis.query.order_by(BOMAnalysis.analysis_date.desc())\
                                    .paginate(page=page, per_page=10, error_out=False)
         
         return render_template('history.html', analyses=analyses)
@@ -812,22 +655,13 @@ def history():
         return f"History Error: {str(e)}", 500
 
 @app.route('/analysis/<int:analysis_id>')
+@login_required
 def view_analysis(analysis_id):
-    """분석 결과 상세 보기 (테스트용 로그인 검증 비활성화)"""
+    """분석 결과 상세 보기 - 모든 사용자가 모든 분석 결과 조회 가능"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Analysis view auto-login for user: {admin_user.username}")
-        
         analysis = BOMAnalysis.query.get_or_404(analysis_id)
         
-        # 권한 확인 (admin은 모든 분석 조회 가능)
-        if current_user.role != 'admin' and analysis.analyzed_by != current_user.id:
-            flash('권한이 없습니다.', 'error')
-            return redirect(url_for('history'))
+        # 모든 사용자가 모든 분석 결과를 볼 수 있음 (권한 확인 제거)
         
         return render_template('compare.html', 
                              analysis=analysis,
@@ -912,21 +746,13 @@ def clear_history():
         }), 500
 
 @app.route('/download_analysis_excel/<int:analysis_id>')
+@login_required
 def download_analysis_excel(analysis_id):
-    """분석 결과를 엑셀 파일로 다운로드"""
+    """분석 결과를 엑셀 파일로 다운로드 - 모든 사용자가 모든 분석 결과 다운로드 가능"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Excel download auto-login for user: {admin_user.username}")
-        
         analysis = BOMAnalysis.query.get_or_404(analysis_id)
         
-        # 권한 확인 (admin은 모든 분석 조회 가능)
-        if current_user.role != 'admin' and analysis.analyzed_by != current_user.id:
-            return "권한이 없습니다.", 403
+        # 모든 사용자가 모든 분석 결과를 다운로드할 수 있음 (권한 확인 제거)
         
         # 분석 데이터 가져오기
         differences = BOMDifference.query.filter_by(analysis_id=analysis_id).order_by(
@@ -1036,15 +862,10 @@ def download_analysis_excel(analysis_id):
         return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
 
 @app.route('/register_equipment', methods=['POST'])
+@login_required
 def register_equipment():
-    """설비정보 등록"""
+    """설비정보 등록 - 모든 사용자가 설비 등록 가능"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Equipment registration auto-login for user: {admin_user.username}")
         
         data = request.get_json()
         
@@ -1095,23 +916,17 @@ def register_equipment():
         }), 500
 
 @app.route('/delete_equipment/<int:equipment_id>', methods=['DELETE'])
+@login_required
 def delete_equipment(equipment_id):
-    """설비 삭제"""
+    """설비 삭제 - Admin만 가능"""
     try:
-        # 테스트를 위해 로그인 검증 임시 비활성화
-        if not current_user.is_authenticated:
-            admin_user = User.query.filter_by(username='admin', active=True).first()
-            if admin_user:
-                login_user(admin_user, remember=True)
-                app.logger.info(f"Equipment deletion auto-login for user: {admin_user.username}")
-        
         equipment = Equipment.query.get_or_404(equipment_id)
         
-        # 권한 확인
-        if equipment.created_by != current_user.id:
+        # Admin만 삭제 가능
+        if not current_user.can_delete():
             return jsonify({
                 'success': False,
-                'message': '권한이 없습니다.'
+                'message': '관리자만 설비를 삭제할 수 있습니다.'
             }), 403
         
         # 해당 설비로 진행된 분석이 있는지 확인
