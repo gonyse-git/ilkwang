@@ -68,18 +68,14 @@ def login():
                 app.logger.info(f"[WEB] Session configured: user_id={session.get('user_id')}")
                 app.logger.info(f"[WEB] Current user authenticated: {current_user.is_authenticated}")
                 
-                # 성공 메시지와 함께 바로 대시보드로 리다이렉트
+                # 성공 메시지 설정
                 flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Redirecting directly to dashboard")
+                app.logger.info(f"[WEB] Login successful, rendering success page with redirect")
                 
-                # 강제 리다이렉트 응답 생성
-                response = make_response('', 302)
-                response.headers['Location'] = url_for('dashboard', _external=True)
-                response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-                response.headers['Pragma'] = 'no-cache'
-                response.headers['Expires'] = '0'
-                
-                return response
+                # 로그인 성공 페이지 렌더링 (JavaScript 리다이렉트 포함)
+                return render_template('login_success.html', 
+                                     user_name=user.name or username,
+                                     dashboard_url=url_for('dashboard'))
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
