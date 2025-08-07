@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
@@ -28,6 +29,7 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """로그인 페이지"""
+    # 이미 로그인된 사용자는 대시보드로 리다이렉트
     if current_user.is_authenticated:
         app.logger.info(f"[LOGIN] User already authenticated: {current_user.username}")
         return redirect(url_for('dashboard'))
@@ -53,26 +55,24 @@ def login():
                 app.logger.info(f"[WEB] Password check result: {user.check_password(password)}")
             
             if user and user.check_password(password):
+                # Flask-Login으로 사용자 로그인 처리
                 login_user(user, remember=True)
                 app.logger.info(f"[WEB] Login successful for user: {username}")
                 
-                # 세션 강제 저장 및 영구 설정
-                from flask import session, make_response
+                # 세션 설정
                 session.permanent = True
                 session['user_id'] = str(user.id)
                 session['username'] = user.username
+                session.modified = True  # 세션이 수정되었음을 명시적으로 표시
                 
-                app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}")
+                app.logger.info(f"[WEB] Session configured: user_id={session.get('user_id')}")
+                app.logger.info(f"[WEB] Current user authenticated: {current_user.is_authenticated}")
                 
-                # Flask 표준 리다이렉트 사용
+                # 성공 페이지 표시
                 flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Login successful, redirecting to dashboard")
+                app.logger.info(f"[WEB] Showing login success page")
                 
-                # 브라우저에서 세션이 제대로 설정되도록 응답 헤더 조정
-                response = make_response(redirect(url_for('dashboard')))
-                response.set_cookie('login_success', 'true', max_age=10)
-                
-                return response
+                return render_template('login_success.html', user_name=user.name or username)
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
