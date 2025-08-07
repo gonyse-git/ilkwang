@@ -19,13 +19,19 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지"""
-    if session.get('authenticated') and session.get('user_id'):
-        app.logger.info(f"[INDEX] User authenticated, redirecting to dashboard: {session.get('username')}")
-        return redirect(url_for('dashboard'))
-    else:
-        app.logger.info("[INDEX] User not authenticated, redirecting to login")
-        return redirect(url_for('login'))
+    """메인 페이지 - 개발용: 로그인 우회하여 바로 대시보드 접근"""
+    # 개발용 임시 세션 설정 (wsyu 사용자로 자동 로그인)
+    if not session.get('authenticated'):
+        app.logger.info("[INDEX] 개발용 자동 로그인 - wsyu 계정")
+        session.clear()
+        session.permanent = True
+        session['user_id'] = '2'  # wsyu 사용자 ID
+        session['username'] = 'wsyu'
+        session['authenticated'] = True
+        session.modified = True
+    
+    app.logger.info(f"[INDEX] Auto-login activated, redirecting to dashboard: {session.get('username')}")
+    return redirect(url_for('dashboard'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -64,6 +70,16 @@ def login():
                 session['authenticated'] = True
                 session.modified = True
                 
+                # 세션 저장 강제 실행
+                app.logger.info(f"[WEB] Session data before save: {dict(session)}")
+                
+                # 응답 객체에 쿠키 명시적 설정
+                response = make_response(redirect(url_for('dashboard')))
+                response.set_cookie('session_backup', f"{user.id}:{user.username}", max_age=86400)
+                
+                app.logger.info(f"[WEB] Login successful, manual redirect with cookie backup")
+                return response
+                
                 app.logger.info(f"[WEB] Login successful for user: {username}")
                 app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}, username={session.get('username')}")
                 
@@ -75,10 +91,6 @@ def login():
                 
                 # 성공 메시지 설정 및 바로 대시보드로 리다이렉트
                 flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Login successful, redirecting to dashboard")
-                
-                # 표준 Flask 리다이렉트 사용
-                return redirect(url_for('dashboard'))
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
