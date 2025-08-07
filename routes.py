@@ -19,14 +19,17 @@ def allowed_file(filename):
 def index():
     """메인 페이지"""
     if current_user.is_authenticated:
+        app.logger.info(f"[INDEX] User authenticated, redirecting to dashboard: {current_user.username}")
         return redirect(url_for('dashboard'))
     else:
+        app.logger.info("[INDEX] User not authenticated, redirecting to login")
         return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """로그인 페이지"""
     if current_user.is_authenticated:
+        app.logger.info(f"[LOGIN] User already authenticated: {current_user.username}")
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
@@ -169,12 +172,25 @@ def register():
     return render_template('register.html')
 
 @app.route('/logout')
-@login_required
 def logout():
     """로그아웃"""
-    logout_user()
+    if current_user.is_authenticated:
+        app.logger.info(f"[LOGOUT] Logging out user: {current_user.username}")
+        logout_user()
+    
+    # 세션 완전 삭제
+    session.clear()
+    
     flash('로그아웃되었습니다.', 'info')
     return redirect(url_for('login'))
+
+@app.route('/force_logout')
+def force_logout():
+    """강제 로그아웃 및 세션 초기화"""
+    if current_user.is_authenticated:
+        logout_user()
+    session.clear()
+    return render_template('force_logout.html')
 
 @app.route('/user_management', methods=['GET', 'POST'])
 def user_management():
@@ -1002,6 +1018,7 @@ def favicon():
 
 @app.errorhandler(404)
 def not_found_error(error):
+    app.logger.warning(f"404 error: {request.url}")
     return render_template('404.html'), 404
 
 @app.errorhandler(500)
