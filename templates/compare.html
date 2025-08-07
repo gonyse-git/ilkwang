@@ -13,6 +13,40 @@
 </div>
 
 {% if not view_mode %}
+<!-- 설비정보 등록 섹션 -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="server" class="me-2"></i>
+                    설비정보 등록
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="equipmentForm" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="equipment_name" class="form-label">설비명</label>
+                        <input type="text" class="form-control" id="equipment_name" name="equipment_name" 
+                               placeholder="설비명을 입력하세요" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="project_name" class="form-label">프로젝트명</label>
+                        <input type="text" class="form-control" id="project_name" name="project_name" 
+                               placeholder="프로젝트명을 입력하세요" required>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i data-feather="plus" class="me-1"></i>
+                            설비 등록
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- BOM 선택 섹션 -->
 <div class="row mb-4">
     <div class="col-12">
@@ -26,7 +60,19 @@
             <div class="card-body">
                 <form method="GET" id="compareForm">
                     <div class="row">
-                        <div class="col-md-5">
+                        <div class="col-md-3">
+                            <label for="equipment_id" class="form-label">설비 선택</label>
+                            <select class="form-select" id="equipment_id" name="equipment_id">
+                                <option value="">설비를 선택하세요</option>
+                                {% for equipment in equipments %}
+                                <option value="{{ equipment.id }}" 
+                                        {% if equipment.id == selected_equipment_id %}selected{% endif %}>
+                                    {{ equipment.equipment_name }} - {{ equipment.project_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
                             <label for="old_bom_id" class="form-label">Old BOM 선택</label>
                             <select class="form-select" id="old_bom_id" name="old_bom_id" required>
                                 <option value="">Old BOM을 선택하세요</option>
@@ -38,7 +84,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-5">
+                        <div class="col-md-3">
                             <label for="new_bom_id" class="form-label">New BOM 선택</label>
                             <select class="form-select" id="new_bom_id" name="new_bom_id" required>
                                 <option value="">New BOM을 선택하세요</option>
@@ -50,7 +96,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-2 d-flex align-items-end">
+                        <div class="col-md-3 d-flex align-items-end">
                             <button type="submit" class="btn btn-primary w-100" id="analyzeBtn">
                                 <span id="analyzeIcon"><i data-feather="play" class="me-1"></i></span>
                                 <span id="analyzeText">분석 시작</span>
@@ -645,6 +691,42 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // 페이지 전체에 로딩 오버레이 추가
             showLoadingOverlay();
+        });
+    }
+    
+    // 설비 등록 폼 처리
+    const equipmentForm = document.getElementById('equipmentForm');
+    if (equipmentForm) {
+        equipmentForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const equipmentData = {
+                equipment_name: formData.get('equipment_name'),
+                project_name: formData.get('project_name')
+            };
+            
+            fetch('/register_equipment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(equipmentData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('설비가 성공적으로 등록되었습니다.');
+                    // 설비 선택 드롭다운 새로고침
+                    location.reload();
+                } else {
+                    alert('설비 등록 중 오류가 발생했습니다: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('설비 등록 중 오류가 발생했습니다.');
+            });
         });
     }
 });

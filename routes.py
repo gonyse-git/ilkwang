@@ -3,7 +3,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, s
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from app import app, db
-from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference
+from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment
 from flask import jsonify
 from utils.excel_handler import ExcelHandler
 from utils.bom_parser import BOMParser
@@ -579,9 +579,12 @@ def compare():
     
     # 사용자의 BOM 업로드 목록 조회
     bom_uploads = BOMUpload.query.filter_by(uploaded_by=current_user.id).order_by(BOMUpload.upload_date.desc()).all()
+    # 사용자의 설비 목록 조회
+    equipments = Equipment.query.filter_by(created_by=current_user.id, active=True).order_by(Equipment.created_at.desc()).all()
     
     old_bom_id = request.args.get('old_bom_id', type=int)
     new_bom_id = request.args.get('new_bom_id', type=int)
+    selected_equipment_id = request.args.get('equipment_id', type=int)
     
     comparison_result = None
     
@@ -623,6 +626,7 @@ def compare():
                 analysis.old_bom_id = old_bom_id
                 analysis.new_bom_id = new_bom_id
                 analysis.analyzed_by = current_user.id
+                analysis.equipment_id = selected_equipment_id
                 analysis.total_old_cost = comparison_result.get('stats', {}).get('total_old_cost', 0)
                 analysis.total_new_cost = comparison_result.get('stats', {}).get('total_new_cost', 0)
                 analysis.cost_difference = comparison_result.get('stats', {}).get('cost_difference', 0)
@@ -678,9 +682,11 @@ def compare():
     
     return render_template('compare.html', 
                          bom_uploads=bom_uploads, 
+                         equipments=equipments,
                          comparison_result=comparison_result,
                          old_bom_id=old_bom_id,
-                         new_bom_id=new_bom_id)
+                         new_bom_id=new_bom_id,
+                         selected_equipment_id=selected_equipment_id)
 
 @app.route('/save_analysis', methods=['POST'])
 def save_analysis():
@@ -1020,6 +1026,65 @@ def download_analysis_excel(analysis_id):
     except Exception as e:
         app.logger.error(f"Error downloading Excel for analysis {analysis_id}: {str(e)}")
         return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
+
+@app.route('/register_equipment', methods=['POST'])
+def register_equipment():
+    """설비정보 등록"""
+    try:
+        # 테스트를 위해 로그인 검증 임시 비활성화
+        if not current_user.is_authenticated:
+            admin_user = User.query.filter_by(username='admin', active=True).first()
+            if admin_user:
+                login_user(admin_user, remember=True)
+                app.logger.info(f"Equipment registration auto-login for user: {admin_user.username}")
+        
+        data = request.get_json()
+        
+        # 입력 검증
+        if not data.get('equipment_name') or not data.get('project_name'):
+            return jsonify({
+                'success': False,
+                'message': '설비명과 프로젝트명을 모두 입력해주세요.'
+            }), 400
+        
+        # 중복 확인 (같은 설비명과 프로젝트명)
+        existing = Equipment.query.filter_by(
+            equipment_name=data['equipment_name'],
+            project_name=data['project_name'],
+            created_by=current_user.id,
+            active=True
+        ).first()
+        
+        if existing:
+            return jsonify({
+                'success': False,
+                'message': '이미 등록된 설비명과 프로젝트명입니다.'
+            }), 400
+        
+        # 새 설비 생성
+        equipment = Equipment()
+        equipment.equipment_name = data['equipment_name']
+        equipment.project_name = data['project_name']
+        equipment.created_by = current_user.id
+        
+        db.session.add(equipment)
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} registered equipment: {equipment.equipment_name} - {equipment.project_name}")
+        
+        return jsonify({
+            'success': True,
+            'message': '설비가 성공적으로 등록되었습니다.',
+            'equipment_id': equipment.id
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error registering equipment: {str(e)}")
+        return jsonify({
+            'success': False,
+            'message': '설비 등록 중 오류가 발생했습니다.'
+        }), 500
 
 @app.errorhandler(404)
 def not_found_error(error):

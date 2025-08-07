@@ -54,6 +54,23 @@ class MaterialMaster(db.Model):
     def __repr__(self):
         return f'<Material {self.material_code}: {self.material_name}>'
 
+class Equipment(db.Model):
+    """설비정보 모델"""
+    __tablename__ = 'equipment'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    equipment_name = db.Column(db.String(100), nullable=False)  # 설비명
+    project_name = db.Column(db.String(100), nullable=False)   # 프로젝트명
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    active = db.Column(db.Boolean, default=True)
+    
+    # 관계
+    analyses = db.relationship('BOMAnalysis', backref='equipment', lazy=True)
+    
+    def __repr__(self):
+        return f'<Equipment {self.equipment_name} - {self.project_name}>'
+
 class BOMUpload(db.Model):
     """BOM 업로드 기록 모델"""
     __tablename__ = 'bom_uploads'
@@ -100,6 +117,7 @@ class BOMAnalysis(db.Model):
     new_bom_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
     analysis_date = db.Column(db.DateTime, default=datetime.utcnow)
     analyzed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=True)  # 설비 선택
     
     # 분석 결과 요약
     total_old_cost = db.Column(db.Float)
