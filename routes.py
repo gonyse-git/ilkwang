@@ -637,6 +637,12 @@ def compare():
                 analysis.deleted_items_count = deleted_count
                 analysis.changed_items_count = changed_count
                 
+                # 제외된 자재 정보 저장
+                excluded_materials = comparison_result.get('excluded_materials', [])
+                if excluded_materials:
+                    import json
+                    analysis.excluded_materials_json = json.dumps(excluded_materials, ensure_ascii=False)
+                
                 db.session.add(analysis)
                 db.session.commit()
                 

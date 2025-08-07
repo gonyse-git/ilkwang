@@ -108,11 +108,23 @@ class BOMAnalysis(db.Model):
     added_items_count = db.Column(db.Integer, default=0)
     deleted_items_count = db.Column(db.Integer, default=0)
     changed_items_count = db.Column(db.Integer, default=0)
+    excluded_materials_json = db.Column(db.Text)  # JSON 형태로 제외된 자재 정보 저장
     
     # 관계
     old_bom = db.relationship('BOMUpload', foreign_keys=[old_bom_id], backref='old_analyses')
     new_bom = db.relationship('BOMUpload', foreign_keys=[new_bom_id], backref='new_analyses')
     differences = db.relationship('BOMDifference', backref='analysis', lazy=True, cascade='all, delete-orphan')
+    
+    @property
+    def excluded_materials(self):
+        """제외된 자재 목록을 JSON에서 파싱하여 반환"""
+        if self.excluded_materials_json:
+            import json
+            try:
+                return json.loads(self.excluded_materials_json)
+            except:
+                return []
+        return []
     
     def __repr__(self):
         return f'<BOMAnalysis {self.analysis_name}>'
