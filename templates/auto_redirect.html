@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>일광대시보드 - 리다이렉트</title>
+    <script>
+        // 즉시 대시보드로 리다이렉트
+        console.log('Auto redirect page loaded - going to dashboard');
+        window.location.replace('/dashboard');
+    </script>
+</head>
+<body>
+    <div style="text-align: center; padding: 50px;">
+        <h3>대시보드로 이동중...</h3>
+        <script>
+            // 백업 리다이렉트 (1초 후)
+            setTimeout(function() {
+                window.location.href = '/dashboard';
+            }, 1000);
+        </script>
+    </div>
+</body>
+</html>
