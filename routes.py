@@ -610,12 +610,7 @@ def compare():
                 flash(comparison_result.get('message', 'BOM 계산 중 오류가 발생했습니다.'), 'error')
                 return redirect(url_for('compare'))
         
-        # 자재기준정보에 없어서 제외된 자재가 있는 경우 구체적인 경고 메시지
-        if comparison_result and comparison_result.get('excluded_materials'):
-            excluded_materials = comparison_result['excluded_materials']
-            for excluded in excluded_materials:
-                material_name = excluded.get('material_name', excluded.get('material_code', '알 수 없음'))
-                flash(f'기준정보에 단가가 확인되지 않아 아이템 "{material_name}"는 분석에서 제외되었습니다.', 'warning')
+        # 제외된 자재 정보는 요약 영역에 표시하므로 flash 메시지는 제거
         
         # 분석 결과 자동 저장
         if comparison_result:
