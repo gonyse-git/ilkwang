@@ -25,15 +25,13 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_pre_ping": True,
 }
 
-# Session and cookie configuration - 웹 프리뷰 호환성 최적화
-app.config['SESSION_COOKIE_SECURE'] = False
-app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+# Session and cookie configuration - 브라우저 호환성 극대화
+app.config['SESSION_COOKIE_SECURE'] = False  # HTTP 허용
+app.config['SESSION_COOKIE_HTTPONLY'] = False  # JavaScript 접근 허용 (디버깅용)
+app.config['SESSION_COOKIE_SAMESITE'] = None  # 모든 요청 허용
 app.config['SESSION_COOKIE_DOMAIN'] = None
+app.config['SESSION_COOKIE_PATH'] = '/'
 app.config['PERMANENT_SESSION_LIFETIME'] = 86400  # 24 hours
-app.config['REMEMBER_COOKIE_SECURE'] = False
-app.config['REMEMBER_COOKIE_HTTPONLY'] = True
-app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
 
 # File upload configuration
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
