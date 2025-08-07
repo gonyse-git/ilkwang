@@ -13,7 +13,7 @@
                     원가 변화를 효율적으로 추적하고 관리하세요.
                 </p>
                 <div class="d-grid gap-2 d-md-flex">
-                    {% if not current_user.is_authenticated %}
+                    {% if not is_authenticated %}
                     <a href="{{ url_for('login') }}" class="btn btn-light btn-lg px-4 me-md-2">
                         <i data-feather="log-in" class="me-2"></i>로그인
                     </a>
