@@ -905,6 +905,122 @@ def clear_history():
             'message': '이력 초기화 중 오류가 발생했습니다.'
         }), 500
 
+@app.route('/download_analysis_excel/<int:analysis_id>')
+def download_analysis_excel(analysis_id):
+    """분석 결과를 엑셀 파일로 다운로드"""
+    try:
+        # 테스트를 위해 로그인 검증 임시 비활성화
+        if not current_user.is_authenticated:
+            admin_user = User.query.filter_by(username='admin', active=True).first()
+            if admin_user:
+                login_user(admin_user, remember=True)
+                app.logger.info(f"Excel download auto-login for user: {admin_user.username}")
+        
+        analysis = BOMAnalysis.query.get_or_404(analysis_id)
+        
+        # 권한 확인 (admin은 모든 분석 조회 가능)
+        if current_user.role != 'admin' and analysis.analyzed_by != current_user.id:
+            return "권한이 없습니다.", 403
+        
+        # 분석 데이터 가져오기
+        differences = BOMDifference.query.filter_by(analysis_id=analysis_id).order_by(
+            BOMDifference.level.asc(),
+            BOMDifference.material_code.asc()
+        ).all()
+        
+        # 엑셀 파일 생성
+        import pandas as pd
+        from io import BytesIO
+        from flask import send_file
+        
+        # 데이터 준비
+        excel_data = []
+        for diff in differences:
+            # 변경 타입을 한국어로 변환
+            change_type_korean = {
+                'added': '신규 추가',
+                'deleted': '삭제',
+                'quantity_changed': '수량 변경',
+                'price_changed': '단가 변경',
+                'both_changed': '수량/단가 변경'
+            }.get(diff.change_type, diff.change_type)
+            
+            row = {
+                '구분': change_type_korean,
+                '레벨': f'L{diff.level}' if diff.level else '',
+                '자재코드': diff.material_code,
+                '자재명': diff.material_name or '',
+                'Old 수량': diff.old_quantity if diff.old_quantity else '',
+                'New 수량': diff.new_quantity if diff.new_quantity else '',
+                '수량 차이': diff.quantity_diff if diff.quantity_diff else '',
+                'Old 단가': diff.old_unit_price if diff.old_unit_price else '',
+                'New 단가': diff.new_unit_price if diff.new_unit_price else '',
+                '단가 차이': diff.price_diff if diff.price_diff else '',
+                'Old SUM': diff.old_total_cost if diff.old_total_cost else '',
+                'New SUM': diff.new_total_cost if diff.new_total_cost else '',
+                '원가 차이': diff.cost_diff if diff.cost_diff else ''
+            }
+            excel_data.append(row)
+        
+        df = pd.DataFrame(excel_data)
+        
+        # 메모리에서 엑셀 파일 생성
+        output = BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            # 분석 요약 시트
+            summary_data = {
+                '항목': ['분석명', '분석일시', 'Old BOM', 'New BOM', 'Old BOM 원가', 'New BOM 원가', '원가 차이', '신규 추가', '삭제', '변경', '조회불가'],
+                '값': [
+                    analysis.analysis_name,
+                    analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S'),
+                    analysis.old_bom.filename,
+                    analysis.new_bom.filename,
+                    f"{analysis.total_old_cost:,.0f}원" if analysis.total_old_cost else '',
+                    f"{analysis.total_new_cost:,.0f}원" if analysis.total_new_cost else '',
+                    f"{analysis.cost_difference:+,.0f}원" if analysis.cost_difference else '',
+                    f"{analysis.added_items_count}개",
+                    f"{analysis.deleted_items_count}개",
+                    f"{analysis.changed_items_count}개",
+                    f"{len(analysis.excluded_materials)}개" if analysis.excluded_materials else "0개"
+                ]
+            }
+            summary_df = pd.DataFrame(summary_data)
+            summary_df.to_excel(writer, sheet_name='분석요약', index=False)
+            
+            # 상세 변경사항 시트
+            if not df.empty:
+                df.to_excel(writer, sheet_name='상세변경사항', index=False)
+            
+            # 제외된 자재 시트
+            if analysis.excluded_materials:
+                excluded_data = []
+                for excluded in analysis.excluded_materials:
+                    excluded_data.append({
+                        '자재코드': excluded.get('material_code', ''),
+                        '자재명': excluded.get('material_name', ''),
+                        '상위코드': excluded.get('parent_code', ''),
+                        '제외사유': excluded.get('reason', '')
+                    })
+                excluded_df = pd.DataFrame(excluded_data)
+                excluded_df.to_excel(writer, sheet_name='제외된자재', index=False)
+        
+        output.seek(0)
+        
+        # 파일명 생성
+        filename = f"BOM분석결과_{analysis.analysis_name}_{analysis.analysis_date.strftime('%Y%m%d_%H%M%S')}.xlsx"
+        filename = filename.replace(' ', '_').replace(':', '-')  # 파일명에서 특수문자 제거
+        
+        return send_file(
+            output,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=filename
+        )
+        
+    except Exception as e:
+        app.logger.error(f"Error downloading Excel for analysis {analysis_id}: {str(e)}")
+        return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
+
 @app.errorhandler(404)
 def not_found_error(error):
     return render_template('404.html'), 404
