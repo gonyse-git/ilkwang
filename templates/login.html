@@ -71,6 +71,13 @@
                         {% endif %}
                     {% endwith %}
 
+                    <!-- 디버그 정보 표시 -->
+                    <div id="debugInfo" class="alert alert-info" style="display:none;">
+                        <small>
+                            <strong>디버그:</strong> <span id="debugMessage"></span>
+                        </small>
+                    </div>
+
                     <form method="POST" id="loginForm">
                         <div class="mb-3">
                             <input type="text" class="form-control" name="username" placeholder="아이디" value="admin" required>
@@ -82,28 +89,48 @@
                             <button type="submit" class="btn btn-primary btn-lg" id="loginBtn">
                                 <span class="btn-text">로그인</span>
                                 <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-                                로딩중...
                             </button>
                         </div>
                     </form>
                     
                     <script>
-                        document.getElementById('loginForm').addEventListener('submit', function() {
+                        function showDebug(message) {
+                            const debugInfo = document.getElementById('debugInfo');
+                            const debugMessage = document.getElementById('debugMessage');
+                            debugMessage.textContent = message;
+                            debugInfo.style.display = 'block';
+                            console.log('Login Debug:', message);
+                        }
+
+                        document.getElementById('loginForm').addEventListener('submit', function(e) {
+                            showDebug('폼 제출 시작...');
+                            
                             const btn = document.getElementById('loginBtn');
                             const btnText = btn.querySelector('.btn-text');
                             const spinner = btn.querySelector('.spinner-border');
                             
                             // 버튼 상태 변경
-                            btnText.textContent = '';
+                            btnText.textContent = '로딩중...';
                             spinner.classList.remove('d-none');
                             btn.disabled = true;
                             
-                            // 5초 후에 다시 활성화 (timeout 방지)
+                            // 폼 제출 후 5초 대기
+                            setTimeout(function() {
+                                showDebug('응답 대기 중...');
+                            }, 1000);
+                            
+                            // 10초 후에 다시 활성화
                             setTimeout(function() {
                                 btnText.textContent = '로그인';
                                 spinner.classList.add('d-none');
                                 btn.disabled = false;
-                            }, 5000);
+                                showDebug('타임아웃 - 버튼 다시 활성화');
+                            }, 10000);
+                        });
+
+                        // 페이지 로드 시 디버그 정보
+                        window.addEventListener('load', function() {
+                            showDebug('로그인 페이지 로드 완료');
                         });
                     </script>
                     
