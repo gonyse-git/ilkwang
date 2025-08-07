@@ -45,6 +45,9 @@ def login():
             
             user = User.query.filter_by(username=username, active=True).first()
             app.logger.info(f"[WEB] User found: {user is not None}")
+            if user:
+                app.logger.info(f"[WEB] User details: id={user.id}, username={user.username}, active={user.active}")
+                app.logger.info(f"[WEB] Password check result: {user.check_password(password)}")
             
             if user and user.check_password(password):
                 login_user(user, remember=True)
@@ -134,20 +137,31 @@ def register():
             return render_template('register.html')
         
         # 새 사용자 생성
-        user = User()
-        user.username = username
-        user.name = username  # 이름 필드 설정
-        user.email = email
-        user.set_password(password)
-        
-        # 첫 번째 사용자는 관리자로 설정
-        if User.query.count() == 0:
-            user.role = 'admin'
-        else:
-            user.role = 'user'
-        
-        db.session.add(user)
-        db.session.commit()
+        try:
+            user = User()
+            user.username = username
+            user.name = username  # 이름 필드 설정
+            user.email = email
+            user.set_password(password)
+            user.active = True  # active 필드 설정
+            
+            # 첫 번째 사용자는 관리자로 설정
+            if User.query.count() == 0:
+                user.role = 'admin'
+            else:
+                user.role = 'user'
+            
+            app.logger.info(f"[REG] Creating user: {username}, email: {email}, role: {user.role}")
+            
+            db.session.add(user)
+            db.session.commit()
+            
+            app.logger.info(f"[REG] User created successfully: {username}")
+        except Exception as e:
+            app.logger.error(f"[REG] User creation failed: {str(e)}")
+            db.session.rollback()
+            flash('회원가입 처리 중 오류가 발생했습니다.', 'error')
+            return render_template('register.html')
         
         flash('회원가입이 완료되었습니다. 로그인해주세요.', 'success')
         return redirect(url_for('login'))
