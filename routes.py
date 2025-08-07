@@ -35,11 +35,16 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """로그인 페이지"""
-    # 이미 로그인된 사용자는 대시보드로 리다이렉트
-    if session.get('authenticated') and session.get('user_id'):
-        app.logger.info(f"[LOGIN] User already authenticated: {session.get('username')}")
-        return redirect(url_for('dashboard'))
+    """로그인 페이지 - 개발용: 바로 대시보드로 리다이렉트"""
+    # 개발용: GET 요청도 바로 자동 로그인 후 대시보드로 이동
+    app.logger.info("[LOGIN] 개발용 - 로그인 페이지 접근 시 바로 대시보드로 리다이렉트")
+    session.clear()
+    session.permanent = True
+    session['user_id'] = '2'  # wsyu 사용자 ID  
+    session['username'] = 'wsyu'
+    session['authenticated'] = True
+    session.modified = True
+    return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
         try:
@@ -106,10 +111,15 @@ def login():
 @app.route('/dashboard')
 def dashboard():
     """대시보드 - 메인 페이지"""
-    # 세션 기반 인증 체크
-    if not session.get('user_id'):
-        app.logger.warning("[DASHBOARD] No user_id in session, redirecting to login")
-        return redirect(url_for('login'))
+    # 개발용: 세션이 없으면 자동 로그인
+    if not session.get('authenticated') or not session.get('user_id'):
+        app.logger.info("[DASHBOARD] 개발용 자동 로그인 실행")
+        session.clear()
+        session.permanent = True
+        session['user_id'] = '2'  # wsyu 사용자 ID
+        session['username'] = 'wsyu'
+        session['authenticated'] = True
+        session.modified = True
     
     # 사용자 확인
     user = User.query.get(int(session['user_id']))
