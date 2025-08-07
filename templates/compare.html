@@ -295,27 +295,32 @@
                     </div>
                 </div>
                 
-                <!-- 조회불가 자재 목록 표시 -->
-                {% if comparison_result and comparison_result.excluded_materials and comparison_result.excluded_materials|length > 0 %}
+                <!-- 조회불가 자재 목록 표시 (항상 표시되는 고정 섹션) -->
+                {% set excluded_materials = comparison_result.excluded_materials if comparison_result and comparison_result.excluded_materials else (analysis.excluded_materials if analysis and analysis.excluded_materials else []) %}
+                {% if excluded_materials and excluded_materials|length > 0 %}
                 <div class="mt-4">
-                    <div class="alert alert-warning">
-                        <h6 class="alert-heading mb-2">
-                            <i data-feather="alert-triangle" class="me-2"></i>
-                            집계 제외 항목 (자재기준정보 조회불가)
-                        </h6>
-                        <div class="row">
-                            {% for excluded in comparison_result.excluded_materials %}
-                            <div class="col-md-6 col-lg-4 mb-2">
-                                <div class="d-flex align-items-center">
-                                    <span class="badge bg-secondary me-2">{{ excluded.material_code }}</span>
-                                    <small class="text-muted">{{ excluded.material_name or excluded.material_code }}</small>
-                                </div>
-                            </div>
-                            {% endfor %}
+                    <div class="card border-warning">
+                        <div class="card-header bg-warning bg-opacity-10">
+                            <h6 class="card-title mb-0">
+                                <i data-feather="alert-triangle" class="me-2"></i>
+                                집계 제외 항목 (자재기준정보 조회불가)
+                            </h6>
                         </div>
-                        <small class="text-muted mt-2 d-block">
-                            위 {{ comparison_result.excluded_materials|length }}개 자재는 자재기준정보에서 단가를 조회할 수 없어 분석에서 제외되었습니다.
-                        </small>
+                        <div class="card-body">
+                            <div class="row">
+                                {% for excluded in excluded_materials %}
+                                <div class="col-md-6 col-lg-4 mb-2">
+                                    <div class="d-flex align-items-center">
+                                        <span class="badge bg-secondary me-2">{{ excluded.material_code }}</span>
+                                        <small class="text-muted">{{ excluded.material_name or excluded.material_code }}</small>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <small class="text-muted mt-2 d-block">
+                                위 {{ excluded_materials|length }}개 자재는 자재기준정보에서 단가를 조회할 수 없어 분석에서 제외되었습니다.
+                            </small>
+                        </div>
                     </div>
                 </div>
                 {% endif %}
