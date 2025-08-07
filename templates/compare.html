@@ -13,40 +13,6 @@
 </div>
 
 {% if not view_mode %}
-<!-- 설비정보 등록 섹션 -->
-<div class="row mb-3">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i data-feather="server" class="me-2"></i>
-                    설비정보 등록
-                </h5>
-            </div>
-            <div class="card-body">
-                <form id="equipmentForm" class="row g-3">
-                    <div class="col-md-4">
-                        <label for="equipment_name" class="form-label">설비명</label>
-                        <input type="text" class="form-control" id="equipment_name" name="equipment_name" 
-                               placeholder="설비명을 입력하세요" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label for="project_name" class="form-label">프로젝트명</label>
-                        <input type="text" class="form-control" id="project_name" name="project_name" 
-                               placeholder="프로젝트명을 입력하세요" required>
-                    </div>
-                    <div class="col-md-4 d-flex align-items-end">
-                        <button type="submit" class="btn btn-success w-100">
-                            <i data-feather="plus" class="me-1"></i>
-                            설비 등록
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
 <!-- BOM 선택 섹션 -->
 <div class="row mb-4">
     <div class="col-12">
@@ -242,6 +208,100 @@
     </div>
 </div>
 {% endif %}
+
+<!-- 설비정보 등록 섹션 -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="server" class="me-2"></i>
+                    설비정보 등록
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="equipmentForm" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="equipment_name" class="form-label">설비명</label>
+                        <input type="text" class="form-control" id="equipment_name" name="equipment_name" 
+                               placeholder="설비명을 입력하세요" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="project_name" class="form-label">프로젝트명</label>
+                        <input type="text" class="form-control" id="project_name" name="project_name" 
+                               placeholder="프로젝트명을 입력하세요" required>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i data-feather="plus" class="me-1"></i>
+                            설비 등록
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 설비목록 섹션 -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i data-feather="list" class="me-2"></i>
+                    설비목록
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if equipments %}
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 5%;">#</th>
+                                <th style="width: 35%;">설비명</th>
+                                <th style="width: 35%;">프로젝트명</th>
+                                <th style="width: 15%;">등록일</th>
+                                <th style="width: 10%;" class="text-center">작업</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for equipment in equipments %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ equipment.equipment_name }}</td>
+                                <td>{{ equipment.project_name }}</td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ equipment.created_at.strftime('%Y-%m-%d') }}
+                                    </small>
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-outline-danger btn-sm" 
+                                            onclick="deleteEquipment({{ equipment.id }})"
+                                            title="설비 삭제">
+                                        <i data-feather="trash-2" style="width: 14px; height: 14px;"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <div class="text-muted">
+                        <i data-feather="inbox" class="mb-2" style="width: 48px; height: 48px;"></i>
+                        <p class="mb-0">등록된 설비가 없습니다.</p>
+                        <small>위 설비정보 등록 양식을 사용하여 설비를 등록해주세요.</small>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- 비교 결과 섹션 -->
 {% if comparison_result or analysis %}
@@ -729,6 +789,31 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     }
+    
+    // 설비 삭제 함수 추가
+    window.deleteEquipment = function(equipmentId) {
+        if (confirm('이 설비를 삭제하시겠습니까?')) {
+            fetch(`/delete_equipment/${equipmentId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('설비가 성공적으로 삭제되었습니다.');
+                    location.reload();
+                } else {
+                    alert('설비 삭제 중 오류가 발생했습니다: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('설비 삭제 중 오류가 발생했습니다.');
+            });
+        }
+    };
 });
 
 // 로딩 오버레이 표시

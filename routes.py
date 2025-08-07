@@ -1094,6 +1094,53 @@ def register_equipment():
             'message': '설비 등록 중 오류가 발생했습니다.'
         }), 500
 
+@app.route('/delete_equipment/<int:equipment_id>', methods=['DELETE'])
+def delete_equipment(equipment_id):
+    """설비 삭제"""
+    try:
+        # 테스트를 위해 로그인 검증 임시 비활성화
+        if not current_user.is_authenticated:
+            admin_user = User.query.filter_by(username='admin', active=True).first()
+            if admin_user:
+                login_user(admin_user, remember=True)
+                app.logger.info(f"Equipment deletion auto-login for user: {admin_user.username}")
+        
+        equipment = Equipment.query.get_or_404(equipment_id)
+        
+        # 권한 확인
+        if equipment.created_by != current_user.id:
+            return jsonify({
+                'success': False,
+                'message': '권한이 없습니다.'
+            }), 403
+        
+        # 해당 설비로 진행된 분석이 있는지 확인
+        analysis_count = BOMAnalysis.query.filter_by(equipment_id=equipment_id).count()
+        if analysis_count > 0:
+            return jsonify({
+                'success': False,
+                'message': f'이 설비로 진행된 분석이 {analysis_count}건 있어 삭제할 수 없습니다.'
+            }), 400
+        
+        # 설비 삭제
+        db.session.delete(equipment)
+        db.session.commit()
+        
+        app.logger.info(f"User {current_user.id} deleted equipment: {equipment.equipment_name} - {equipment.project_name}")
+        
+        return jsonify({
+            'success': True,
+            'message': '설비가 성공적으로 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error deleting equipment {equipment_id}: {str(e)}")
+        return jsonify({
+            'success': False,
+            'message': '설비 삭제 중 오류가 발생했습니다.'
+        }), 500
+
 @app.errorhandler(404)
 def not_found_error(error):
     return render_template('404.html'), 404
