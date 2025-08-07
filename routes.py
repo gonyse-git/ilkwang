@@ -71,24 +71,13 @@ def login():
                 # 세션 저장 강제 실행
                 app.logger.info(f"[WEB] Session data before save: {dict(session)}")
                 
-                # 응답 객체에 쿠키 명시적 설정
-                response = make_response(redirect(url_for('dashboard')))
-                response.set_cookie('session_backup', f"{user.id}:{user.username}", max_age=86400)
-                
-                app.logger.info(f"[WEB] Login successful, manual redirect with cookie backup")
-                return response
-                
+                # 성공 메시지 설정
+                flash(f'{user.name or username}님, 환영합니다!', 'success')
                 app.logger.info(f"[WEB] Login successful for user: {username}")
                 app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}, username={session.get('username')}")
                 
-                # 세션 검증
-                if not session.get('authenticated') or not session.get('user_id'):
-                    app.logger.error("[WEB] Login failed - session not properly set")
-                    flash('로그인 처리 중 오류가 발생했습니다.', 'error')
-                    return render_template('login.html')
-                
-                # 성공 메시지 설정 및 바로 대시보드로 리다이렉트
-                flash(f'{user.name or username}님, 환영합니다!', 'success')
+                # 대시보드로 리다이렉트
+                return redirect(url_for('dashboard'))
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
