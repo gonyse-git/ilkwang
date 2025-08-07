@@ -1,10 +1,11 @@
 import os
 from datetime import timedelta
 from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response
-from flask_login import login_user, logout_user, login_required, current_user
+# Flask-Login 완전 제거 - 순수 세션 기반 인증만 사용
 from werkzeug.utils import secure_filename
 from app import app, db
 from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment
+from auth_helpers import session_login_required, get_current_user, is_authenticated, session_login, session_logout
 from flask import jsonify
 from utils.excel_handler import ExcelHandler
 from utils.bom_parser import BOMParser
@@ -211,6 +212,7 @@ def force_logout():
     return render_template('force_logout.html')
 
 @app.route('/user_management', methods=['GET', 'POST'])
+@session_login_required
 def user_management():
     """사용자 관리 페이지"""
     if request.method == 'POST':
@@ -283,7 +285,7 @@ def user_management():
     return render_template('user_management.html', users=users)
 
 @app.route('/material_master', methods=['GET', 'POST'])
-@login_required
+@session_login_required
 def material_master():
     """자재기준정보 관리 페이지 - 모든 사용자가 조회 가능, Admin만 수정 가능"""
     
@@ -307,12 +309,12 @@ def material_master():
     return render_template('material_master.html', materials=materials)
 
 @app.route('/material_master/reset', methods=['POST'])
-@login_required
+@session_login_required
 def reset_material_master():
     """자재기준정보 초기화 - Admin만 가능"""
     try:
         # Admin만 초기화 가능
-        if not current_user.can_modify_master_data():
+        if not get_current_user().can_modify_master_data():
             flash('관리자만 자재기준정보를 초기화할 수 있습니다.', 'error')
             return redirect(url_for('material_master'))
         
@@ -320,7 +322,7 @@ def reset_material_master():
         deleted_count = MaterialMaster.query.delete()
         db.session.commit()
         
-        app.logger.info(f"Admin {current_user.id} reset material master data: {deleted_count} records deleted")
+        app.logger.info(f"Admin {get_current_user().id} reset material master data: {deleted_count} records deleted")
         
         return jsonify({
             'success': True,
@@ -355,10 +357,10 @@ def handle_material_upload():
             
             # 기존 활성 데이터 조회
             existing_materials = {m.material_code: m for m in 
-                                MaterialMaster.query.filter_by(uploaded_by=current_user.id, active=True).all()}
+                                MaterialMaster.query.filter_by(uploaded_by=get_current_user().id, active=True).all()}
             
             # 기존 데이터 비활성화
-            MaterialMaster.query.filter_by(uploaded_by=current_user.id).update({'active': False})
+            MaterialMaster.query.filter_by(uploaded_by=get_current_user().id).update({'active': False})
             
             # 변경사항 분석 및 새 데이터 저장
             new_count = 0
@@ -373,7 +375,7 @@ def handle_material_upload():
                 material.unit_price = row.get('unit_price')
                 material.supplier = row.get('supplier')
                 material.category = row.get('category')
-                material.uploaded_by = current_user.id
+                material.uploaded_by = get_current_user().id
                 
                 # 변경사항 분석 (기존 데이터가 있는 경우에만)
                 if existing_materials:  # 기존 데이터가 있는 경우에만 비교
@@ -409,7 +411,7 @@ def handle_material_upload():
                         deleted_material.unit_price = existing.unit_price
                         deleted_material.supplier = existing.supplier
                         deleted_material.category = existing.category
-                        deleted_material.uploaded_by = current_user.id
+                        deleted_material.uploaded_by = get_current_user().id
                         deleted_material.change_type = 'deleted'
                         deleted_material.active = False  # 삭제된 항목은 비활성화
                         db.session.add(deleted_material)
@@ -456,7 +458,7 @@ def handle_bom_upload():
             bom_upload = BOMUpload()
             bom_upload.filename = filename
             bom_upload.file_path = file_path
-            bom_upload.uploaded_by = current_user.id
+            bom_upload.uploaded_by = get_current_user().id
             bom_upload.description = description
             bom_upload.bom_type = bom_type
             db.session.add(bom_upload)
@@ -497,7 +499,7 @@ def bom_upload():
     return handle_bom_upload()
 
 @app.route('/compare', methods=['GET', 'POST'])
-@login_required
+@session_login_required
 def compare():
     """BOM 비교분석 페이지 - 초기화된 상태로 시작"""
     if request.method == 'POST':
@@ -549,7 +551,7 @@ def compare():
                 analysis.analysis_name = analysis_name
                 analysis.old_bom_id = old_bom_id
                 analysis.new_bom_id = new_bom_id
-                analysis.analyzed_by = current_user.id
+                analysis.analyzed_by = get_current_user().id
                 analysis.equipment_id = selected_equipment_id
                 analysis.total_old_cost = comparison_result.get('stats', {}).get('total_old_cost', 0)
                 analysis.total_new_cost = comparison_result.get('stats', {}).get('total_new_cost', 0)
@@ -622,7 +624,7 @@ def save_analysis():
         analysis.analysis_name = data['analysis_name']
         analysis.old_bom_id = data['old_bom_id']
         analysis.new_bom_id = data['new_bom_id']
-        analysis.analyzed_by = current_user.id
+        analysis.analyzed_by = get_current_user().id
         analysis.total_old_cost = data.get('total_old_cost', 0)
         analysis.total_new_cost = data.get('total_new_cost', 0)
         analysis.cost_difference = data.get('cost_difference', 0)
@@ -668,7 +670,7 @@ def delete_bom(bom_id):
         # BOM 업로드 조회 및 권한 확인
         bom_upload = BOMUpload.query.get_or_404(bom_id)
         
-        if bom_upload.uploaded_by != current_user.id:
+        if bom_upload.uploaded_by != get_current_user().id:
             return jsonify({
                 'success': False,
                 'message': '권한이 없습니다.'
@@ -695,7 +697,7 @@ def delete_bom(bom_id):
         db.session.delete(bom_upload)
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} deleted BOM file: {filename} (ID: {bom_id})")
+        app.logger.info(f"User {get_current_user().id} deleted BOM file: {filename} (ID: {bom_id})")
         
         return jsonify({
             'success': True,
@@ -712,7 +714,7 @@ def delete_bom(bom_id):
         }), 500
 
 @app.route('/history')
-@login_required
+@session_login_required
 def history():
     """분석 이력 페이지 - 모든 사용자가 모든 이력 조회 가능"""
     try:
@@ -728,7 +730,7 @@ def history():
         return f"History Error: {str(e)}", 500
 
 @app.route('/analysis/<int:analysis_id>')
-@login_required
+@session_login_required
 def view_analysis(analysis_id):
     """분석 결과 상세 보기 - 모든 사용자가 모든 분석 결과 조회 가능"""
     try:
@@ -750,7 +752,7 @@ def delete_analysis(analysis_id):
         analysis = BOMAnalysis.query.get_or_404(analysis_id)
         
         # 권한 확인
-        if analysis.analyzed_by != current_user.id:
+        if analysis.analyzed_by != get_current_user().id:
             return jsonify({
                 'success': False,
                 'message': '권한이 없습니다.'
@@ -765,7 +767,7 @@ def delete_analysis(analysis_id):
         db.session.delete(analysis)
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} deleted analysis: {analysis_name} (ID: {analysis_id})")
+        app.logger.info(f"User {get_current_user().id} deleted analysis: {analysis_name} (ID: {analysis_id})")
         
         return jsonify({
             'success': True,
@@ -786,7 +788,7 @@ def clear_history():
     """전체 분석 이력 초기화"""
     try:
         # 사용자의 모든 분석 결과 조회
-        user_analyses = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).all()
+        user_analyses = BOMAnalysis.query.filter_by(analyzed_by=get_current_user().id).all()
         analysis_ids = [analysis.id for analysis in user_analyses]
         
         if not analysis_ids:
@@ -799,10 +801,10 @@ def clear_history():
         BOMDifference.query.filter(BOMDifference.analysis_id.in_(analysis_ids)).delete(synchronize_session=False)
         
         # 분석 결과 삭제
-        deleted_count = BOMAnalysis.query.filter_by(analyzed_by=current_user.id).delete()
+        deleted_count = BOMAnalysis.query.filter_by(analyzed_by=get_current_user().id).delete()
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} cleared all analysis history: {deleted_count} records deleted")
+        app.logger.info(f"User {get_current_user().id} cleared all analysis history: {deleted_count} records deleted")
         
         return jsonify({
             'success': True,
@@ -811,7 +813,7 @@ def clear_history():
         
     except Exception as e:
         db.session.rollback()
-        app.logger.error(f"Error clearing analysis history for user {current_user.id}: {str(e)}")
+        app.logger.error(f"Error clearing analysis history for user {get_current_user().id}: {str(e)}")
         
         return jsonify({
             'success': False,
@@ -819,7 +821,7 @@ def clear_history():
         }), 500
 
 @app.route('/download_analysis_excel/<int:analysis_id>')
-@login_required
+@session_login_required
 def download_analysis_excel(analysis_id):
     """분석 결과를 엑셀 파일로 다운로드 - 모든 사용자가 모든 분석 결과 다운로드 가능"""
     try:
@@ -935,7 +937,7 @@ def download_analysis_excel(analysis_id):
         return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
 
 @app.route('/register_equipment', methods=['POST'])
-@login_required
+@session_login_required
 def register_equipment():
     """설비정보 등록 - 모든 사용자가 설비 등록 가능"""
     try:
@@ -953,7 +955,7 @@ def register_equipment():
         existing = Equipment.query.filter_by(
             equipment_name=data['equipment_name'],
             project_name=data['project_name'],
-            created_by=current_user.id,
+            created_by=get_current_user().id,
             active=True
         ).first()
         
@@ -967,12 +969,12 @@ def register_equipment():
         equipment = Equipment()
         equipment.equipment_name = data['equipment_name']
         equipment.project_name = data['project_name']
-        equipment.created_by = current_user.id
+        equipment.created_by = get_current_user().id
         
         db.session.add(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} registered equipment: {equipment.equipment_name} - {equipment.project_name}")
+        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.equipment_name} - {equipment.project_name}")
         
         return jsonify({
             'success': True,
@@ -989,14 +991,14 @@ def register_equipment():
         }), 500
 
 @app.route('/delete_equipment/<int:equipment_id>', methods=['DELETE'])
-@login_required
+@session_login_required
 def delete_equipment(equipment_id):
     """설비 삭제 - Admin만 가능"""
     try:
         equipment = Equipment.query.get_or_404(equipment_id)
         
         # Admin만 삭제 가능
-        if not current_user.can_delete():
+        if not get_current_user().can_delete():
             return jsonify({
                 'success': False,
                 'message': '관리자만 설비를 삭제할 수 있습니다.'
@@ -1014,7 +1016,7 @@ def delete_equipment(equipment_id):
         db.session.delete(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {current_user.id} deleted equipment: {equipment.equipment_name} - {equipment.project_name}")
+        app.logger.info(f"User {get_current_user().id} deleted equipment: {equipment.equipment_name} - {equipment.project_name}")
         
         return jsonify({
             'success': True,

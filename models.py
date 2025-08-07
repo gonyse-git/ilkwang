@@ -1,9 +1,9 @@
 from datetime import datetime
 from app import db
-from flask_login import UserMixin
+# Flask-Login 완전 제거
 from werkzeug.security import generate_password_hash, check_password_hash
 
-class User(UserMixin, db.Model):
+class User(db.Model):
     """사용자 모델 - 단순화된 RBAC 구조"""
     __tablename__ = 'users'
     
