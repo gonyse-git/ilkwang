@@ -30,21 +30,36 @@ def login():
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
-        
-        if not username or not password:
-            flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
-            return render_template('login.html')
-        
-        user = User.query.filter_by(username=username, active=True).first()
-        
-        if user and user.check_password(password):
-            login_user(user, remember=True)
-            flash(f'{user.name}님, 환영합니다!', 'success')
-            return redirect(url_for('dashboard'))
-        else:
-            flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
+        try:
+            username = request.form.get('username')
+            password = request.form.get('password')
+            
+            app.logger.info(f"Login attempt for username: {username}")
+            
+            if not username or not password:
+                flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
+                return render_template('login.html')
+            
+            user = User.query.filter_by(username=username, active=True).first()
+            app.logger.info(f"User found: {user is not None}")
+            
+            if user and user.check_password(password):
+                login_user(user, remember=True)
+                app.logger.info(f"Login successful for user: {username}")
+                flash(f'{user.name or username}님, 환영합니다!', 'success')
+                
+                # 강제로 세션을 저장
+                from flask import session
+                session.permanent = True
+                
+                return redirect(url_for('dashboard'))
+            else:
+                app.logger.warning(f"Login failed for user: {username}")
+                flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
+                
+        except Exception as e:
+            app.logger.error(f"Login error: {str(e)}")
+            flash('로그인 처리 중 오류가 발생했습니다.', 'error')
     
     return render_template('login.html')
 
@@ -155,13 +170,9 @@ def user_management():
             
             # 새 사용자 생성
             user = User()
-            user.name = name
+            user.name = name or username
             user.username = username
-            user.department = department
             user.email = email
-            user.phone = phone
-            user.upload_permission = upload_permission
-            user.view_permission = view_permission
             user.set_password(password)
             
             # 첫 번째 사용자는 관리자로 설정
@@ -179,10 +190,8 @@ def user_management():
             user = User.query.get(user_id)
             
             if user:
-                user.name = request.form.get('name')
-                user.department = request.form.get('department')
+                user.name = request.form.get('name') or user.username
                 user.email = request.form.get('email')
-                user.phone = request.form.get('phone')
                 user.role = request.form.get('role')
                 
                 # 비밀번호 변경 (입력된 경우에만)

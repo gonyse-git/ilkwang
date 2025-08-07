@@ -71,17 +71,41 @@
                         {% endif %}
                     {% endwith %}
 
-                    <form method="POST">
+                    <form method="POST" id="loginForm">
                         <div class="mb-3">
-                            <input type="text" class="form-control" name="username" placeholder="아이디" required>
+                            <input type="text" class="form-control" name="username" placeholder="아이디" value="admin" required>
                         </div>
                         <div class="mb-3">
-                            <input type="password" class="form-control" name="password" placeholder="비밀번호" required>
+                            <input type="password" class="form-control" name="password" placeholder="비밀번호" value="admin123" required>
                         </div>
                         <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg">로그인</button>
+                            <button type="submit" class="btn btn-primary btn-lg" id="loginBtn">
+                                <span class="btn-text">로그인</span>
+                                <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                                로딩중...
+                            </button>
                         </div>
                     </form>
+                    
+                    <script>
+                        document.getElementById('loginForm').addEventListener('submit', function() {
+                            const btn = document.getElementById('loginBtn');
+                            const btnText = btn.querySelector('.btn-text');
+                            const spinner = btn.querySelector('.spinner-border');
+                            
+                            // 버튼 상태 변경
+                            btnText.textContent = '';
+                            spinner.classList.remove('d-none');
+                            btn.disabled = true;
+                            
+                            // 5초 후에 다시 활성화 (timeout 방지)
+                            setTimeout(function() {
+                                btnText.textContent = '로그인';
+                                spinner.classList.add('d-none');
+                                btn.disabled = false;
+                            }, 5000);
+                        });
+                    </script>
                     
                     <div class="text-center mt-3">
                         <small class="text-muted">
