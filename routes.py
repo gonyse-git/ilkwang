@@ -64,14 +64,36 @@ def login():
                 
                 app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}")
                 
-                # 리다이렉트 응답 생성
-                response = make_response(redirect(url_for('dashboard')))
+                # 브라우저를 위한 JavaScript 리다이렉트 방식 사용
+                flash(f'{user.name or username}님, 환영합니다!', 'success')
+                app.logger.info(f"[WEB] Login successful, preparing dashboard redirect")
+                
+                # JavaScript를 이용한 강제 리다이렉트 페이지 생성
+                redirect_html = f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <title>로그인 성공</title>
+    <meta http-equiv="refresh" content="1;url={url_for('dashboard')}">
+</head>
+<body>
+    <div style="text-align:center; margin-top:100px;">
+        <h3>로그인 성공!</h3>
+        <p>{user.name or username}님, 환영합니다!</p>
+        <p>대시보드로 이동 중...</p>
+    </div>
+    <script>
+        console.log('Login successful, redirecting to dashboard...');
+        setTimeout(function() {{
+            window.location.href = '{url_for('dashboard')}';
+        }}, 1000);
+    </script>
+</body>
+</html>"""
+                response = make_response(redirect_html)
                 response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
                 response.headers['Pragma'] = 'no-cache'
                 response.headers['Expires'] = '0'
-                
-                app.logger.info(f"[WEB] Redirecting to dashboard")
-                flash(f'{user.name or username}님, 환영합니다!', 'success')
                 return response
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
