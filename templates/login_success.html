@@ -43,18 +43,29 @@
         console.log('Login success page loaded');
         console.log('Dashboard URL: {{ dashboard_url }}');
         
-        // 페이지 로드 후 즉시 리다이렉트
+        // 세션 상태 확인 후 리다이렉트
         window.addEventListener('load', function() {
-            console.log('Page fully loaded, starting redirect...');
+            console.log('Page fully loaded, checking session...');
             
-            // 즉시 리다이렉트 시도
-            try {
-                window.location.href = '{{ dashboard_url }}';
-                console.log('Redirect initiated');
-            } catch (e) {
-                console.error('Redirect failed:', e);
+            // 세션 상태 확인
+            fetch('/dashboard', {
+                method: 'GET',
+                credentials: 'include'
+            })
+            .then(response => {
+                console.log('Session check response:', response.status);
+                if (response.status === 200) {
+                    console.log('Session valid, redirecting...');
+                    window.location.href = '{{ dashboard_url }}';
+                } else {
+                    console.log('Session invalid, showing manual button');
+                    showManualButton();
+                }
+            })
+            .catch(error => {
+                console.error('Session check failed:', error);
                 showManualButton();
-            }
+            });
         });
         
         // 3초 후 수동 버튼 표시 (백업)

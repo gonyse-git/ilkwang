@@ -49,11 +49,18 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = '로그인이 필요합니다.'
 login_manager.login_message_category = 'info'
+login_manager.session_protection = "strong"  # 세션 보호 강화
 
 @login_manager.user_loader
 def load_user(user_id):
     from models import User
-    return User.query.get(int(user_id))
+    try:
+        user = User.query.get(int(user_id))
+        logging.info(f"Loading user: {user_id}, found: {user is not None}")
+        return user
+    except Exception as e:
+        logging.error(f"Error loading user {user_id}: {e}")
+        return None
 
 # Create upload directory
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)

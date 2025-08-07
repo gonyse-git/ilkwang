@@ -55,27 +55,35 @@ def login():
                 app.logger.info(f"[WEB] Password check result: {user.check_password(password)}")
             
             if user and user.check_password(password):
+                # 세션 설정을 먼저 수행
+                session.permanent = True
+                session['user_id'] = str(user.id)
+                session['username'] = user.username
+                session.modified = True
+                
                 # Flask-Login으로 사용자 로그인 처리
                 login_user(user, remember=True)
                 app.logger.info(f"[WEB] Login successful for user: {username}")
                 
-                # 세션 설정
-                session.permanent = True
-                session['user_id'] = str(user.id)
-                session['username'] = user.username
-                session.modified = True  # 세션이 수정되었음을 명시적으로 표시
+                # 세션 커밋 강제 실행
+                db.session.commit()
                 
                 app.logger.info(f"[WEB] Session configured: user_id={session.get('user_id')}")
                 app.logger.info(f"[WEB] Current user authenticated: {current_user.is_authenticated}")
+                app.logger.info(f"[WEB] Current user ID: {current_user.get_id()}")
                 
-                # 성공 메시지 설정
+                # 세션 검증
+                if not current_user.is_authenticated:
+                    app.logger.error("[WEB] Login failed - user not authenticated after login_user")
+                    flash('로그인 처리 중 오류가 발생했습니다.', 'error')
+                    return render_template('login.html')
+                
+                # 성공 메시지 설정 및 바로 대시보드로 리다이렉트
                 flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Login successful, rendering success page with redirect")
+                app.logger.info(f"[WEB] Login successful, redirecting to dashboard")
                 
-                # 로그인 성공 페이지 렌더링 (JavaScript 리다이렉트 포함)
-                return render_template('login_success.html', 
-                                     user_name=user.name or username,
-                                     dashboard_url=url_for('dashboard'))
+                # 표준 Flask 리다이렉트 사용
+                return redirect(url_for('dashboard'))
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
