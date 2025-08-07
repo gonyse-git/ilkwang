@@ -43,6 +43,23 @@ db.init_app(app)
 
 # Flask-Login 완전 제거 - 순수 세션 기반 인증만 사용
 
+# 템플릿 컨텍스트 프로세서 - current_user 대신 세션 기반 사용자 정보 제공
+@app.context_processor
+def inject_user():
+    from flask import session
+    from models import User
+    user = None
+    if session.get('authenticated') and session.get('user_id'):
+        try:
+            user = User.query.get(int(session['user_id']))
+        except:
+            pass
+    
+    return {
+        'current_user': user,
+        'is_authenticated': user is not None and user.active if user else False
+    }
+
 # Create upload directory
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 

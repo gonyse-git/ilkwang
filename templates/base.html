@@ -29,7 +29,7 @@
             
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
-                    {% if current_user.is_authenticated %}
+                    {% if is_authenticated %}
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('compare') }}">
                             <i data-feather="layers" class="me-1"></i>BOM 비교
@@ -49,7 +49,7 @@
                 </ul>
                 
                 <ul class="navbar-nav">
-                    {% if current_user.is_authenticated %}
+                    {% if is_authenticated %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
                             <i data-feather="user" class="me-1"></i>{{ current_user.username }}
