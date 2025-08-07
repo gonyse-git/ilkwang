@@ -1,6 +1,6 @@
 import os
 from datetime import timedelta
-from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app
+from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from app import app, db
@@ -68,11 +68,18 @@ def login():
                 app.logger.info(f"[WEB] Session configured: user_id={session.get('user_id')}")
                 app.logger.info(f"[WEB] Current user authenticated: {current_user.is_authenticated}")
                 
-                # 성공 페이지 표시
+                # 성공 메시지와 함께 바로 대시보드로 리다이렉트
                 flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Showing login success page")
+                app.logger.info(f"[WEB] Redirecting directly to dashboard")
                 
-                return render_template('login_success.html', user_name=user.name or username)
+                # 강제 리다이렉트 응답 생성
+                response = make_response('', 302)
+                response.headers['Location'] = url_for('dashboard', _external=True)
+                response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+                response.headers['Pragma'] = 'no-cache'
+                response.headers['Expires'] = '0'
+                
+                return response
             else:
                 app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
