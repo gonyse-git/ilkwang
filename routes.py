@@ -974,10 +974,18 @@ def download_analysis_excel(analysis_id):
         output = BytesIO()
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
             # 분석 요약 시트
+            # 설비정보 생성
+            equipment_info = ''
+            if analysis.equipment:
+                equipment_info = f"{analysis.equipment.equipment_name} - {analysis.equipment.project_name}"
+            else:
+                equipment_info = '미선택'
+            
             summary_data = {
-                '항목': ['분석명', '분석일시', 'Old BOM', 'New BOM', 'Old BOM 원가', 'New BOM 원가', '원가 차이', '신규 추가', '삭제', '변경', '조회불가'],
+                '항목': ['분석명', '설비정보', '분석일시', 'Old BOM', 'New BOM', 'Old BOM 원가', 'New BOM 원가', '원가 차이', '신규 추가', '삭제', '변경', '조회불가'],
                 '값': [
                     analysis.analysis_name,
+                    equipment_info,
                     analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S'),
                     analysis.old_bom.filename,
                     analysis.new_bom.filename,
