@@ -49,7 +49,7 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = '로그인이 필요합니다.'
 login_manager.login_message_category = 'info'
-login_manager.session_protection = "strong"  # 세션 보호 강화
+login_manager.session_protection = None  # 웹 프리뷰 호환성을 위해 세션 보호 해제
 
 @login_manager.user_loader
 def load_user(user_id):

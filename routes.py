@@ -19,8 +19,8 @@ def allowed_file(filename):
 @app.route('/')
 def index():
     """메인 페이지"""
-    if current_user.is_authenticated:
-        app.logger.info(f"[INDEX] User authenticated, redirecting to dashboard: {current_user.username}")
+    if session.get('authenticated') and session.get('user_id'):
+        app.logger.info(f"[INDEX] User authenticated, redirecting to dashboard: {session.get('username')}")
         return redirect(url_for('dashboard'))
     else:
         app.logger.info("[INDEX] User not authenticated, redirecting to login")
@@ -30,8 +30,8 @@ def index():
 def login():
     """로그인 페이지"""
     # 이미 로그인된 사용자는 대시보드로 리다이렉트
-    if current_user.is_authenticated:
-        app.logger.info(f"[LOGIN] User already authenticated: {current_user.username}")
+    if session.get('authenticated') and session.get('user_id'):
+        app.logger.info(f"[LOGIN] User already authenticated: {session.get('username')}")
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
@@ -55,26 +55,20 @@ def login():
                 app.logger.info(f"[WEB] Password check result: {user.check_password(password)}")
             
             if user and user.check_password(password):
-                # 세션 설정을 먼저 수행
+                # 세션 기반 인증 설정 (Flask-Login 대신)
+                session.clear()  # 기존 세션 완전 초기화
                 session.permanent = True
                 session['user_id'] = str(user.id)
                 session['username'] = user.username
+                session['authenticated'] = True
                 session.modified = True
                 
-                # Flask-Login으로 사용자 로그인 처리
-                login_user(user, remember=True)
                 app.logger.info(f"[WEB] Login successful for user: {username}")
-                
-                # 세션 커밋 강제 실행
-                db.session.commit()
-                
-                app.logger.info(f"[WEB] Session configured: user_id={session.get('user_id')}")
-                app.logger.info(f"[WEB] Current user authenticated: {current_user.is_authenticated}")
-                app.logger.info(f"[WEB] Current user ID: {current_user.get_id()}")
+                app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}, username={session.get('username')}")
                 
                 # 세션 검증
-                if not current_user.is_authenticated:
-                    app.logger.error("[WEB] Login failed - user not authenticated after login_user")
+                if not session.get('authenticated') or not session.get('user_id'):
+                    app.logger.error("[WEB] Login failed - session not properly set")
                     flash('로그인 처리 중 오류가 발생했습니다.', 'error')
                     return render_template('login.html')
                 
@@ -97,9 +91,22 @@ def login():
 
 
 @app.route('/dashboard')
-@login_required
 def dashboard():
     """대시보드 - 메인 페이지"""
+    # 세션 기반 인증 체크
+    if not session.get('user_id'):
+        app.logger.warning("[DASHBOARD] No user_id in session, redirecting to login")
+        return redirect(url_for('login'))
+    
+    # 사용자 확인
+    user = User.query.get(int(session['user_id']))
+    if not user or not user.active:
+        app.logger.warning(f"[DASHBOARD] Invalid user or inactive: {session.get('user_id')}")
+        session.clear()
+        return redirect(url_for('login'))
+    
+    app.logger.info(f"[DASHBOARD] Access granted for user: {user.username}")
+    
     try:
         # 대시보드 데이터 수집
         total_materials = MaterialMaster.query.filter_by(active=True).count()
@@ -113,7 +120,8 @@ def dashboard():
                              total_bom_files=total_bom_files,
                              total_analyses=total_analyses,
                              total_equipments=total_equipments,
-                             recent_analyses=recent_analyses)
+                             recent_analyses=recent_analyses,
+                             current_user=user)
     except Exception as e:
         app.logger.error(f"Error in dashboard route: {str(e)}")
         return f"Dashboard Error: {str(e)}", 500
@@ -123,7 +131,7 @@ def dashboard():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     """회원가입 페이지"""
-    if current_user.is_authenticated:
+    if session.get('authenticated') and session.get('user_id'):
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
@@ -185,22 +193,21 @@ def register():
 @app.route('/logout')
 def logout():
     """로그아웃"""
-    if current_user.is_authenticated:
-        app.logger.info(f"[LOGOUT] Logging out user: {current_user.username}")
-        logout_user()
+    if session.get('authenticated') and session.get('username'):
+        app.logger.info(f"[LOGOUT] Logging out user: {session.get('username')}")
     
     # 세션 완전 삭제
     session.clear()
     
     flash('로그아웃되었습니다.', 'info')
+    app.logger.info("[LOGOUT] Session cleared, redirecting to login")
     return redirect(url_for('login'))
 
 @app.route('/force_logout')
 def force_logout():
     """강제 로그아웃 및 세션 초기화"""
-    if current_user.is_authenticated:
-        logout_user()
     session.clear()
+    app.logger.info("[FORCE_LOGOUT] Session cleared")
     return render_template('force_logout.html')
 
 @app.route('/user_management', methods=['GET', 'POST'])
