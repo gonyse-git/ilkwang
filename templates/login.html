@@ -114,30 +114,8 @@
                             spinner.classList.remove('d-none');
                             btn.disabled = true;
                             
-                            // 폼 제출 후 상태 확인
-                            setTimeout(function() {
-                                showDebug('응답 대기 중...');
-                                
-                                // 로그인 성공 확인을 위한 추가 체크
-                                fetch('/dashboard')
-                                    .then(response => {
-                                        if (response.ok) {
-                                            showDebug('로그인 성공! 대시보드로 이동...');
-                                            window.location.href = '/dashboard';
-                                        }
-                                    })
-                                    .catch(error => {
-                                        console.log('Dashboard check failed:', error);
-                                    });
-                            }, 2000);
-                            
-                            // 10초 후에 다시 활성화
-                            setTimeout(function() {
-                                btnText.textContent = '로그인';
-                                spinner.classList.add('d-none');
-                                btn.disabled = false;
-                                showDebug('타임아웃 - 버튼 다시 활성화');
-                            }, 10000);
+                            // 폼이 정상적으로 제출되도록 허용
+                            // JavaScript에서 추가 처리 없이 서버에서 처리하도록 함
                         });
 
                         // 페이지 로드 시 디버그 정보

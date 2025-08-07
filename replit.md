@@ -7,6 +7,9 @@
 - ✅ Enhanced debugging with detailed logging for web preview troubleshooting
 - ✅ Implemented role-based access control (Admin/User roles)
 - ✅ Added comprehensive session management with proper cookie settings
+- ✅ Implemented JavaScript-based redirect solution for web preview compatibility
+- ✅ Created force_logout endpoint for session cleanup
+- ✅ Simplified login form JavaScript to prevent submission conflicts
 
 ## Overview
 일광대시보드 is a web-based Bill of Materials (BOM) comparison and analysis system. Its primary purpose is to enable manufacturing companies to upload Excel-based BOM files, analyze material costs, and perform comparative analysis between different BOM versions to track and manage cost changes over time. The system aims to provide accurate hierarchical cost calculations and clear visualization of cost differences.
