@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>세션 초기화</title>
+    <meta http-equiv="refresh" content="2;url=/login">
+</head>
+<body>
+    <h3>세션을 초기화하고 있습니다...</h3>
+    <p>2초 후 로그인 페이지로 이동합니다.</p>
+    <script>
+        // 모든 쿠키 제거
+        document.cookie.split(";").forEach(function(c) { 
+            document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
+        });
+        
+        // 로컬스토리지와 세션스토리지 제거
+        localStorage.clear();
+        sessionStorage.clear();
+        
+        console.log('All cookies and storage cleared');
+        
+        setTimeout(function() {
+            window.location.href = '/login';
+        }, 2000);
+    </script>
+</body>
+</html>
