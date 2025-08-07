@@ -34,31 +34,45 @@ def login():
             username = request.form.get('username')
             password = request.form.get('password')
             
-            app.logger.info(f"Login attempt for username: {username}")
+            app.logger.info(f"[WEB] Login attempt for username: {username}")
+            app.logger.info(f"[WEB] Request headers: {dict(request.headers)}")
+            app.logger.info(f"[WEB] Request remote_addr: {request.remote_addr}")
             
             if not username or not password:
+                app.logger.warning(f"[WEB] Missing credentials")
                 flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
                 return render_template('login.html')
             
             user = User.query.filter_by(username=username, active=True).first()
-            app.logger.info(f"User found: {user is not None}")
+            app.logger.info(f"[WEB] User found: {user is not None}")
             
             if user and user.check_password(password):
                 login_user(user, remember=True)
-                app.logger.info(f"Login successful for user: {username}")
-                flash(f'{user.name or username}님, 환영합니다!', 'success')
+                app.logger.info(f"[WEB] Login successful for user: {username}")
                 
-                # 강제로 세션을 저장
-                from flask import session
+                # 세션 강제 저장 및 영구 설정
+                from flask import session, make_response
                 session.permanent = True
+                session['user_id'] = str(user.id)
+                session['username'] = user.username
                 
-                return redirect(url_for('dashboard'))
+                app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}")
+                
+                # 리다이렉트 응답 생성
+                response = make_response(redirect(url_for('dashboard')))
+                response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+                response.headers['Pragma'] = 'no-cache'
+                response.headers['Expires'] = '0'
+                
+                app.logger.info(f"[WEB] Redirecting to dashboard")
+                flash(f'{user.name or username}님, 환영합니다!', 'success')
+                return response
             else:
-                app.logger.warning(f"Login failed for user: {username}")
+                app.logger.warning(f"[WEB] Login failed for user: {username}")
                 flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
                 
         except Exception as e:
-            app.logger.error(f"Login error: {str(e)}")
+            app.logger.error(f"[WEB] Login error: {str(e)}")
             flash('로그인 처리 중 오류가 발생했습니다.', 'error')
     
     return render_template('login.html')
