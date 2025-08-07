@@ -118,20 +118,20 @@ def register():
         # 유효성 검증
         if not all([username, email, password, confirm_password]):
             flash('모든 필드를 입력해주세요.', 'error')
-            return render_template('login.html')
+            return render_template('register.html')
         
         if password != confirm_password:
             flash('비밀번호가 일치하지 않습니다.', 'error')
-            return render_template('login.html')
+            return render_template('register.html')
         
         # 중복 검사
         if User.query.filter_by(username=username).first():
             flash('이미 존재하는 사용자명입니다.', 'error')
-            return render_template('login.html')
+            return render_template('register.html')
         
         if User.query.filter_by(email=email).first():
             flash('이미 존재하는 이메일입니다.', 'error')
-            return render_template('login.html')
+            return render_template('register.html')
         
         # 새 사용자 생성
         user = User()
@@ -143,6 +143,8 @@ def register():
         # 첫 번째 사용자는 관리자로 설정
         if User.query.count() == 0:
             user.role = 'admin'
+        else:
+            user.role = 'user'
         
         db.session.add(user)
         db.session.commit()
@@ -150,7 +152,7 @@ def register():
         flash('회원가입이 완료되었습니다. 로그인해주세요.', 'success')
         return redirect(url_for('login'))
     
-    return render_template('login.html')
+    return render_template('register.html')
 
 @app.route('/logout')
 @login_required
@@ -978,6 +980,11 @@ def delete_equipment(equipment_id):
             'success': False,
             'message': '설비 삭제 중 오류가 발생했습니다.'
         }), 500
+
+@app.route('/favicon.ico')
+def favicon():
+    """파비콘 요청 처리"""
+    return '', 204
 
 @app.errorhandler(404)
 def not_found_error(error):

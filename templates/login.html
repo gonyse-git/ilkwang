@@ -135,8 +135,11 @@
                     </script>
                     
                     <div class="text-center mt-3">
-                        <small class="text-muted">
-                            계정이 없으시면 <a href="{{ url_for('register') }}" class="text-decoration-none">회원가입</a>
+                        <div class="d-grid gap-2">
+                            <a href="{{ url_for('register') }}" class="btn btn-outline-primary">회원가입</a>
+                        </div>
+                        <small class="text-muted mt-2 d-block">
+                            계정이 없으시면 위 버튼을 클릭하세요
                         </small>
                     </div>
                 </div>
