@@ -66,7 +66,7 @@ class Equipment(db.Model):
     active = db.Column(db.Boolean, default=True)
     
     # 관계
-    analyses = db.relationship('BOMAnalysis', backref='equipment', lazy=True)
+    bom_analyses = db.relationship('BOMAnalysis', back_populates='equipment', lazy=True)
     
     def __repr__(self):
         return f'<Equipment {self.equipment_name} - {self.project_name}>'
@@ -131,6 +131,8 @@ class BOMAnalysis(db.Model):
     # 관계
     old_bom = db.relationship('BOMUpload', foreign_keys=[old_bom_id], backref='old_analyses')
     new_bom = db.relationship('BOMUpload', foreign_keys=[new_bom_id], backref='new_analyses')
+    analyzer = db.relationship('User')
+    equipment = db.relationship('Equipment', back_populates='bom_analyses')
     differences = db.relationship('BOMDifference', backref='analysis', lazy=True, cascade='all, delete-orphan')
     
     @property
