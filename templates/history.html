@@ -190,7 +190,7 @@
         
         <!-- 페이지 정보 -->
         <div class="text-center text-muted">
-            {{ analyses.total }}개 중 {{ ((analyses.page - 1) * analyses.per_page + 1) }}-{{ min(analyses.page * analyses.per_page, analyses.total) }}개 표시
+            {{ analyses.total }}개 중 {{ ((analyses.page - 1) * analyses.per_page + 1) }}-{{ [analyses.page * analyses.per_page, analyses.total]|min }}개 표시
         </div>
     </div>
 </div>
