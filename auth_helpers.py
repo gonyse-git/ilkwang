@@ -8,17 +8,11 @@ from models import User
 
 
 def session_login_required(f):
-    """세션 기반 로그인 필수 데코레이터 - 개발용: 자동 로그인 포함"""
+    """세션 기반 로그인 필수 데코레이터"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        # 개발용: 세션이 없으면 자동으로 wsyu 계정 로그인
         if not session.get('authenticated') or not session.get('user_id'):
-            session.clear()
-            session.permanent = True
-            session['user_id'] = '2'  # wsyu 사용자 ID
-            session['username'] = 'wsyu'
-            session['authenticated'] = True
-            session.modified = True
+            return redirect(url_for('login'))
         
         # 사용자 존재 여부 확인
         user = User.query.get(int(session['user_id']))
