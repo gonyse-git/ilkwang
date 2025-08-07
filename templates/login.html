@@ -71,14 +71,7 @@
                         {% endif %}
                     {% endwith %}
 
-                    <!-- 디버그 정보 표시 -->
-                    <div id="debugInfo" class="alert alert-info" style="display:none;">
-                        <small>
-                            <strong>디버그:</strong> <span id="debugMessage"></span>
-                        </small>
-                    </div>
-
-                    <form method="POST" id="loginForm">
+                    <form method="POST">
                         <div class="mb-3">
                             <input type="text" class="form-control" name="username" placeholder="아이디" value="wsyu" required>
                         </div>
@@ -86,43 +79,9 @@
                             <input type="password" class="form-control" name="password" placeholder="비밀번호" value="wsyu" required>
                         </div>
                         <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg" id="loginBtn">
-                                <span class="btn-text">로그인</span>
-                                <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-                            </button>
+                            <button type="submit" class="btn btn-primary btn-lg">로그인</button>
                         </div>
                     </form>
-                    
-                    <script>
-                        function showDebug(message) {
-                            const debugInfo = document.getElementById('debugInfo');
-                            const debugMessage = document.getElementById('debugMessage');
-                            debugMessage.textContent = message;
-                            debugInfo.style.display = 'block';
-                            console.log('Login Debug:', message);
-                        }
-
-                        document.getElementById('loginForm').addEventListener('submit', function(e) {
-                            showDebug('폼 제출 시작...');
-                            
-                            const btn = document.getElementById('loginBtn');
-                            const btnText = btn.querySelector('.btn-text');
-                            const spinner = btn.querySelector('.spinner-border');
-                            
-                            // 버튼 상태 변경
-                            btnText.textContent = '로딩중...';
-                            spinner.classList.remove('d-none');
-                            btn.disabled = true;
-                            
-                            // 폼이 정상적으로 제출되도록 허용
-                            // JavaScript에서 추가 처리 없이 서버에서 처리하도록 함
-                        });
-
-                        // 페이지 로드 시 디버그 정보
-                        window.addEventListener('load', function() {
-                            showDebug('로그인 페이지 로드 완료');
-                        });
-                    </script>
                     
                     <div class="text-center mt-3">
                         <div class="d-grid gap-2">
