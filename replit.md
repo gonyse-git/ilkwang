@@ -10,6 +10,11 @@
 - ✅ Implemented JavaScript-based redirect solution for web preview compatibility
 - ✅ Created force_logout endpoint for session cleanup
 - ✅ Simplified login form JavaScript to prevent submission conflicts
+- ✅ **MAJOR REFACTOR**: Completely removed Flask-Login, implemented pure session-based authentication
+- ✅ Created auth_helpers.py with session-only authentication system
+- ✅ Replaced all @login_required with @session_login_required decorators
+- ✅ Added extensive browser debugging logs for troubleshooting web preview issues
+- ✅ Optimized cookie settings for maximum browser compatibility
 
 ## Overview
 일광대시보드 is a web-based Bill of Materials (BOM) comparison and analysis system. Its primary purpose is to enable manufacturing companies to upload Excel-based BOM files, analyze material costs, and perform comparative analysis between different BOM versions to track and manage cost changes over time. The system aims to provide accurate hierarchical cost calculations and clear visualization of cost differences.
