@@ -19,85 +19,47 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지"""
-    if session.get('authenticated') and session.get('user_id'):
-        app.logger.info(f"[INDEX] User authenticated, redirecting to dashboard: {session.get('username')}")
-        return redirect(url_for('dashboard'))
-    else:
-        app.logger.info("[INDEX] User not authenticated, redirecting to login")
-        return redirect(url_for('login'))
+    """메인 페이지 - 개발용: 로그인 우회하여 바로 대시보드 접근"""
+    # 개발용 자동 로그인 (admin 계정)
+    if not session.get('authenticated'):
+        app.logger.info("[INDEX] 개발용 자동 로그인 - admin 계정")
+        session.clear()
+        session.permanent = True
+        session['user_id'] = '1'  # admin 사용자 ID
+        session['username'] = 'admin'
+        session['authenticated'] = True
+        session.modified = True
+    
+    app.logger.info(f"[INDEX] Auto-login activated, redirecting to dashboard: {session.get('username')}")
+    return redirect(url_for('dashboard'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """로그인 페이지 및 처리"""
-    # 이미 로그인된 사용자는 대시보드로 리다이렉트
-    if session.get('authenticated') and session.get('user_id'):
-        app.logger.info(f"[LOGIN] User already authenticated: {session.get('username')}")
-        return redirect(url_for('dashboard'))
-    
-    if request.method == 'GET':
-        app.logger.info("[LOGIN] Displaying login page")
-        return render_template('login.html')
-    
-    if request.method == 'POST':
-        try:
-            username = request.form.get('username')
-            password = request.form.get('password')
-            
-            app.logger.info(f"[WEB] Login attempt for username: {username}")
-            app.logger.info(f"[WEB] Request headers: {dict(request.headers)}")
-            app.logger.info(f"[WEB] Request remote_addr: {request.remote_addr}")
-            
-            if not username or not password:
-                app.logger.warning(f"[WEB] Missing credentials")
-                flash('아이디와 비밀번호를 모두 입력해주세요.', 'error')
-                return render_template('login.html')
-            
-            user = User.query.filter_by(username=username, active=True).first()
-            app.logger.info(f"[WEB] User found: {user is not None}")
-            if user:
-                app.logger.info(f"[WEB] User details: id={user.id}, username={user.username}, active={user.active}")
-                app.logger.info(f"[WEB] Password check result: {user.check_password(password)}")
-            
-            if user and user.check_password(password):
-                # 세션 기반 인증 설정 (Flask-Login 대신)
-                session.clear()  # 기존 세션 완전 초기화
-                session.permanent = True
-                session['user_id'] = str(user.id)
-                session['username'] = user.username
-                session['authenticated'] = True
-                session.modified = True
-                
-                # 세션 저장 강제 실행
-                app.logger.info(f"[WEB] Session data before save: {dict(session)}")
-                
-                # 성공 메시지 설정
-                flash(f'{user.name or username}님, 환영합니다!', 'success')
-                app.logger.info(f"[WEB] Login successful for user: {username}")
-                app.logger.info(f"[WEB] Session set: user_id={session.get('user_id')}, username={session.get('username')}")
-                
-                # 대시보드로 리다이렉트
-                return redirect(url_for('dashboard'))
-            else:
-                app.logger.warning(f"[WEB] Login failed for user: {username}")
-                flash('잘못된 아이디 또는 비밀번호입니다.', 'error')
-                
-        except Exception as e:
-            app.logger.error(f"[WEB] Login error: {str(e)}")
-            flash('로그인 처리 중 오류가 발생했습니다.', 'error')
-    
-    return render_template('login.html')
+    """로그인 페이지 - 개발용: 바로 대시보드로 리다이렉트"""
+    # 개발용: GET 요청도 바로 자동 로그인 후 대시보드로 이동
+    app.logger.info("[LOGIN] 개발용 - 로그인 페이지 접근 시 바로 대시보드로 리다이렉트")
+    session.clear()
+    session.permanent = True
+    session['user_id'] = '1'  # admin 사용자 ID  
+    session['username'] = 'admin'
+    session['authenticated'] = True
+    session.modified = True
+    return redirect(url_for('dashboard'))
 
 
 
 @app.route('/dashboard')
-@session_login_required
 def dashboard():
     """대시보드 - 메인 페이지"""
-    # 세션 기반 인증 체크
-    if not session.get('user_id'):
-        app.logger.warning("[DASHBOARD] No user_id in session, redirecting to login")
-        return redirect(url_for('login'))
+    # 개발용: 세션이 없으면 자동 로그인
+    if not session.get('authenticated') or not session.get('user_id'):
+        app.logger.info("[DASHBOARD] 개발용 자동 로그인 실행")
+        session.clear()
+        session.permanent = True
+        session['user_id'] = '1'  # admin 사용자 ID
+        session['username'] = 'admin'
+        session['authenticated'] = True
+        session.modified = True
     
     # 사용자 확인
     user = User.query.get(int(session['user_id']))
