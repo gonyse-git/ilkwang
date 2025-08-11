@@ -4,7 +4,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, s
 # Flask-Login 완전 제거 - 순수 세션 기반 인증만 사용
 from werkzeug.utils import secure_filename
 from app import app, db
-from models import User, MaterialMaster, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment
+from models import User, MaterialMaster, Unit, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment
 from auth_helpers import session_login_required, get_current_user, is_authenticated, session_login, session_logout
 from flask import jsonify
 from utils.excel_handler import ExcelHandler
@@ -476,6 +476,8 @@ def compare():
     bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
     # 전체 설비 목록 조회 (모든 사용자가 모든 설비 볼 수 있음)
     equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
+    # 유닛 목록 조회
+    units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
     
     old_bom_id = request.args.get('old_bom_id', type=int)
     new_bom_id = request.args.get('new_bom_id', type=int)
@@ -573,6 +575,7 @@ def compare():
     return render_template('compare.html', 
                          bom_uploads=bom_uploads, 
                          equipments=equipments,
+                         units=units,
                          comparison_result=comparison_result,
                          old_bom_id=old_bom_id,
                          new_bom_id=new_bom_id)
@@ -899,6 +902,92 @@ def download_analysis_excel(analysis_id):
         app.logger.error(f"Error downloading Excel for analysis {analysis_id}: {str(e)}")
         return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
 
+@app.route('/manage_units', methods=['GET', 'POST', 'DELETE'])
+@session_login_required
+def manage_units():
+    """유닛 관리 - 추가/수정/삭제"""
+    
+    if request.method == 'POST':
+        # 유닛 추가
+        data = request.get_json()
+        
+        if not data.get('unit_name'):
+            return jsonify({
+                'success': False,
+                'message': '유닛명을 입력해주세요.'
+            }), 400
+        
+        # 중복 확인
+        existing = Unit.query.filter_by(unit_name=data['unit_name'], active=True).first()
+        if existing:
+            return jsonify({
+                'success': False,
+                'message': '이미 등록된 유닛명입니다.'
+            }), 400
+        
+        # 새 유닛 생성
+        unit = Unit()
+        unit.unit_name = data['unit_name']
+        unit.description = data.get('description', '')
+        unit.created_by = get_current_user().id
+        
+        db.session.add(unit)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': '유닛이 성공적으로 등록되었습니다.',
+            'unit': {
+                'id': unit.id,
+                'unit_name': unit.unit_name,
+                'description': unit.description
+            }
+        })
+    
+    elif request.method == 'DELETE':
+        # 유닛 삭제
+        unit_id = request.args.get('unit_id', type=int)
+        if not unit_id:
+            return jsonify({'success': False, 'message': '유닛 ID가 필요합니다.'}), 400
+        
+        unit = Unit.query.get_or_404(unit_id)
+        
+        # 관리자만 삭제 가능
+        if not get_current_user().is_admin():
+            return jsonify({
+                'success': False,
+                'message': '관리자만 유닛을 삭제할 수 있습니다.'
+            }), 403
+        
+        # 사용 중인 유닛인지 확인
+        equipment_count = Equipment.query.filter_by(unit_name=unit.unit_name, active=True).count()
+        if equipment_count > 0:
+            return jsonify({
+                'success': False,
+                'message': f'이 유닛을 사용하는 설비가 {equipment_count}개 있어 삭제할 수 없습니다.'
+            }), 400
+        
+        # 유닛 삭제
+        unit.active = False
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': '유닛이 성공적으로 삭제되었습니다.'
+        })
+    
+    else:
+        # GET - 유닛 목록 조회
+        units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
+        return jsonify({
+            'units': [{
+                'id': unit.id,
+                'unit_name': unit.unit_name,
+                'description': unit.description,
+                'created_at': unit.created_at.strftime('%Y-%m-%d')
+            } for unit in units]
+        })
+
 @app.route('/register_equipment', methods=['POST'])
 @session_login_required
 def register_equipment():
@@ -912,6 +1001,14 @@ def register_equipment():
             return jsonify({
                 'success': False,
                 'message': '프로젝트명, 설비명, 유닛명을 모두 입력해주세요.'
+            }), 400
+        
+        # 유닛명이 등록된 유닛인지 확인
+        unit_exists = Unit.query.filter_by(unit_name=data['unit_name'], active=True).first()
+        if not unit_exists:
+            return jsonify({
+                'success': False,
+                'message': '등록되지 않은 유닛명입니다. 먼저 유닛을 등록해주세요.'
             }), 400
         
         # 중복 확인 (같은 프로젝트명, 설비명, 유닛명)
