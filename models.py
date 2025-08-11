@@ -73,17 +73,18 @@ class Equipment(db.Model):
     __tablename__ = 'equipment'
     
     id = db.Column(db.Integer, primary_key=True)
-    equipment_name = db.Column(db.String(100), nullable=False)  # 설비명
     project_name = db.Column(db.String(100), nullable=False)   # 프로젝트명
+    equipment_name = db.Column(db.String(100), nullable=False)  # 설비명
+    unit_name = db.Column(db.String(100), nullable=False)      # 유닛명
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     active = db.Column(db.Boolean, default=True)
     
     # 관계
-    bom_analyses = db.relationship('BOMAnalysis', back_populates='equipment', lazy=True)
+    bom_uploads = db.relationship('BOMUpload', backref='equipment', lazy=True)
     
     def __repr__(self):
-        return f'<Equipment {self.equipment_name} - {self.project_name}>'
+        return f'<Equipment {self.project_name} - {self.equipment_name} - {self.unit_name}>'
 
 class BOMUpload(db.Model):
     """BOM 업로드 기록 모델"""
@@ -94,6 +95,7 @@ class BOMUpload(db.Model):
     file_path = db.Column(db.String(500), nullable=False)
     upload_date = db.Column(db.DateTime, default=datetime.utcnow)
     uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)  # 설비 필수 지정
     description = db.Column(db.Text)
     bom_type = db.Column(db.String(20))  # 'old', 'new'
     
@@ -101,7 +103,7 @@ class BOMUpload(db.Model):
     bom_items = db.relationship('BOMItem', backref='upload', lazy=True, cascade='all, delete-orphan')
     
     def __repr__(self):
-        return f'<BOMUpload {self.filename}>'
+        return f'<BOMUpload {self.filename} - {self.equipment.project_name if self.equipment else "No Equipment"}>'
 
 class BOMItem(db.Model):
     """BOM 항목 모델"""
@@ -131,7 +133,7 @@ class BOMAnalysis(db.Model):
     new_bom_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
     analysis_date = db.Column(db.DateTime, default=datetime.utcnow)
     analyzed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=True)  # 설비 선택
+
     
     # 분석 결과 요약
     total_old_cost = db.Column(db.Float)
@@ -146,7 +148,7 @@ class BOMAnalysis(db.Model):
     old_bom = db.relationship('BOMUpload', foreign_keys=[old_bom_id], backref='old_analyses')
     new_bom = db.relationship('BOMUpload', foreign_keys=[new_bom_id], backref='new_analyses')
     analyzer = db.relationship('User', overlaps="analyses,analyzed_by_user")
-    equipment = db.relationship('Equipment', back_populates='bom_analyses')
+
     differences = db.relationship('BOMDifference', backref='analysis', lazy=True, cascade='all, delete-orphan')
     
     @property

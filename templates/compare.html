@@ -26,43 +26,39 @@
             <div class="card-body">
                 <form method="GET" id="compareForm">
                     <div class="row">
-                        <div class="col-md-3">
-                            <label for="equipment_id" class="form-label">설비 선택</label>
-                            <select class="form-select" id="equipment_id" name="equipment_id">
-                                <option value="">설비를 선택하세요</option>
-                                {% for equipment in equipments %}
-                                <option value="{{ equipment.id }}" 
-                                        {% if equipment.id == selected_equipment_id %}selected{% endif %}>
-                                    {{ equipment.equipment_name }} - {{ equipment.project_name }}
-                                </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-5">
                             <label for="old_bom_id" class="form-label">Old BOM 선택</label>
                             <select class="form-select" id="old_bom_id" name="old_bom_id" required>
                                 <option value="">Old BOM을 선택하세요</option>
                                 {% for upload in bom_uploads %}
                                 <option value="{{ upload.id }}" 
-                                        {% if upload.id == old_bom_id %}selected{% endif %}>
+                                        {% if upload.id == old_bom_id %}selected{% endif %}
+                                        data-equipment="{{ upload.equipment.project_name if upload.equipment else '' }} - {{ upload.equipment.equipment_name if upload.equipment else '' }} - {{ upload.equipment.unit_name if upload.equipment else '' }}">
                                     {{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})
+                                    {% if upload.equipment %}
+                                    - {{ upload.equipment.project_name }} {{ upload.equipment.equipment_name }} {{ upload.equipment.unit_name }}
+                                    {% endif %}
                                 </option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-5">
                             <label for="new_bom_id" class="form-label">New BOM 선택</label>
                             <select class="form-select" id="new_bom_id" name="new_bom_id" required>
                                 <option value="">New BOM을 선택하세요</option>
                                 {% for upload in bom_uploads %}
                                 <option value="{{ upload.id }}" 
-                                        {% if upload.id == new_bom_id %}selected{% endif %}>
+                                        {% if upload.id == new_bom_id %}selected{% endif %}
+                                        data-equipment="{{ upload.equipment.project_name if upload.equipment else '' }} - {{ upload.equipment.equipment_name if upload.equipment else '' }} - {{ upload.equipment.unit_name if upload.equipment else '' }}">
                                     {{ upload.filename }} ({{ upload.upload_date.strftime('%Y-%m-%d') }})
+                                    {% if upload.equipment %}
+                                    - {{ upload.equipment.project_name }} {{ upload.equipment.equipment_name }} {{ upload.equipment.unit_name }}
+                                    {% endif %}
                                 </option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-3 d-flex align-items-end">
+                        <div class="col-md-2 d-flex align-items-end">
                             <button type="submit" class="btn btn-primary w-100" id="analyzeBtn">
                                 <span id="analyzeIcon"><i data-feather="play" class="me-1"></i></span>
                                 <span id="analyzeText">분석 시작</span>
