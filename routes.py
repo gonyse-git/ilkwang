@@ -268,7 +268,22 @@ def material_master():
         ).all()
         materials.extend(deleted_materials)
     
-    return render_template('material_master.html', materials=materials)
+    # 기준정보 등록 이력 조회
+    from sqlalchemy import func
+    material_uploads = db.session.query(
+        MaterialMaster.uploaded_by,
+        MaterialMaster.upload_date,
+        func.count(MaterialMaster.id).label('material_count'),
+        User.name.label('uploader_name'),
+        User.username.label('uploader_username')
+    )\
+    .filter_by(active=True)\
+    .join(User, MaterialMaster.uploaded_by == User.id)\
+    .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date, User.name, User.username)\
+    .order_by(MaterialMaster.upload_date.desc())\
+    .all()
+    
+    return render_template('material_master.html', materials=materials, material_uploads=material_uploads)
 
 @app.route('/material_master/reset', methods=['POST'])
 @session_login_required
@@ -741,7 +756,7 @@ def history():
         .order_by(MaterialMaster.upload_date.desc())\
         .all()
         
-        return render_template('history.html', analyses=analyses, material_uploads=material_uploads)
+        return render_template('history.html', analyses=analyses)
     except Exception as e:
         app.logger.error(f"Error in history route: {str(e)}")
         return f"History Error: {str(e)}", 500
