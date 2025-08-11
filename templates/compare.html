@@ -100,11 +100,18 @@
                             <div class="form-text">Excel 파일(.xlsx, .xls)만 업로드 가능</div>
                         </div>
                         <div class="col-md-3">
-                            <label for="bom_type" class="form-label">BOM 유형</label>
-                            <select class="form-select" id="bom_type" name="bom_type" required>
-                                <option value="old">Old BOM</option>
-                                <option value="new">New BOM</option>
+                            <label for="equipment_id" class="form-label">설비선택 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="equipment_id" name="equipment_id" required>
+                                <option value="">설비를 선택하세요</option>
+                                {% for equipment in equipments %}
+                                <option value="{{ equipment.id }}">
+                                    {{ equipment.project_name }} - {{ equipment.equipment_name }} - {{ equipment.unit_name }}
+                                </option>
+                                {% endfor %}
                             </select>
+                            <div class="form-text">
+                                <small><a href="#" onclick="showEquipmentModal()">새 설비 등록</a></small>
+                            </div>
                         </div>
                         <div class="col-md-3">
                             <label for="description" class="form-label">설명 (선택)</label>
@@ -163,7 +170,7 @@
                         <thead class="table-dark">
                             <tr>
                                 <th>파일명</th>
-                                <th>유형</th>
+                                <th>설비정보</th>
                                 <th>설명</th>
                                 <th>업로드 일시</th>
                                 <th>항목 수</th>
@@ -178,9 +185,15 @@
                                     {{ upload.filename }}
                                 </td>
                                 <td>
-                                    <span class="badge bg-{{ 'warning' if upload.bom_type == 'old' else 'success' }}">
-                                        {{ 'Old BOM' if upload.bom_type == 'old' else 'New BOM' }}
-                                    </span>
+                                    {% if upload.equipment %}
+                                    <small class="text-muted">
+                                        {{ upload.equipment.project_name }}<br>
+                                        <strong>{{ upload.equipment.equipment_name }}</strong><br>
+                                        <span class="badge bg-secondary">{{ upload.equipment.unit_name }}</span>
+                                    </small>
+                                    {% else %}
+                                    <span class="text-danger">설비 미지정</span>
+                                    {% endif %}
                                 </td>
                                 <td>{{ upload.description or '-' }}</td>
                                 <td>{{ upload.upload_date.strftime('%Y-%m-%d %H:%M') }}</td>
@@ -879,6 +892,64 @@ function refreshUnitSelect() {
         .catch(error => {
             console.error('Error refreshing unit select:', error);
         });
+}
+
+function showEquipmentModal() {
+    const modal = new bootstrap.Modal(document.getElementById('equipmentModal'));
+    modal.show();
+}
+
+function submitModalEquipment() {
+    const form = document.getElementById('modalEquipmentForm');
+    const formData = new FormData(form);
+    const data = {
+        project_name: formData.get('project_name'),
+        equipment_name: formData.get('equipment_name'),
+        unit_name: formData.get('unit_name')
+    };
+
+    if (!data.project_name || !data.equipment_name || !data.unit_name) {
+        alert('모든 필수 항목을 입력해주세요.');
+        return;
+    }
+
+    fetch('/register_equipment', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert('설비가 성공적으로 등록되었습니다.');
+            
+            // 설비 선택 옵션에 새로운 설비 추가
+            const equipmentSelect = document.getElementById('equipment_id');
+            if (equipmentSelect) {
+                const newOption = document.createElement('option');
+                newOption.value = result.equipment_id;
+                newOption.textContent = `${data.project_name} - ${data.equipment_name} - ${data.unit_name}`;
+                newOption.selected = true;
+                equipmentSelect.appendChild(newOption);
+            }
+            
+            // 모달 닫기
+            const modal = bootstrap.Modal.getInstance(document.getElementById('equipmentModal'));
+            modal.hide();
+            form.reset();
+            
+            // 페이지 새로고침으로 설비 목록 업데이트
+            location.reload();
+        } else {
+            alert('설비 등록 중 오류가 발생했습니다: ' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('설비 등록 중 오류가 발생했습니다.');
+    });
 }
 
 // 페이지 로드 시 폼 제출 이벤트 리스너 추가
