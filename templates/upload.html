@@ -2,6 +2,18 @@
 
 {% block title %}파일 업로드 - 일광대시보드{% endblock %}
 
+{% block extra_head %}
+<style>
+.modal-backdrop {
+    z-index: 1040 !important;
+}
+
+.modal {
+    z-index: 1050 !important;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="row">
     <div class="col-12">
@@ -92,15 +104,22 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label for="bomType" class="form-label">BOM 유형</label>
-                        <select class="form-select" id="bomType" name="bom_type" required>
-                            <option value="old">Old BOM</option>
-                            <option value="new" selected>New BOM</option>
+                        <label for="equipmentSelect" class="form-label">설비 지정 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="equipmentSelect" name="equipment_id" required>
+                            <option value="">설비를 선택하세요</option>
+                            {% for equipment in equipments %}
+                            <option value="{{ equipment.id }}">
+                                {{ equipment.project_name }} - {{ equipment.equipment_name }} - {{ equipment.unit_name }}
+                            </option>
+                            {% endfor %}
                         </select>
+                        <div class="form-text">
+                            설비 정보가 없다면 <a href="#" onclick="showEquipmentModal()">설비 등록</a>을 먼저 해주세요.
+                        </div>
                     </div>
                     
                     <div class="mb-3">
-                        <label for="description" class="form-label">설명 (선택사항)</label>
+                        <label for="description" class="form-label">설명</label>
                         <textarea class="form-control" id="description" name="description" rows="2" 
                                   placeholder="BOM 파일에 대한 설명을 입력하세요..."></textarea>
                     </div>
@@ -229,11 +248,131 @@
         </div>
     </div>
 </div>
+
+<!-- 설비 등록 모달 -->
+<div class="modal fade" id="equipmentModal" tabindex="-1" aria-labelledby="equipmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="equipmentModalLabel">
+                    <i data-feather="settings" class="me-2"></i>
+                    설비 등록
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="equipmentForm">
+                    <div class="mb-3">
+                        <label for="projectName" class="form-label">프로젝트명 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="projectName" name="project_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="equipmentName" class="form-label">설비명 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="equipmentName" name="equipment_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="unitName" class="form-label">유닛명 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="unitName" name="unit_name" required>
+                            <option value="">유닛을 선택하세요</option>
+                            <option value="언코일러">언코일러</option>
+                            <option value="롤포밍">롤포밍</option>
+                            <option value="펀칭">펀칭</option>
+                            <option value="절단">절단</option>
+                            <option value="스택커">스택커</option>
+                            <option value="팔레트">팔레트</option>
+                            <option value="인라인">인라인</option>
+                            <option value="폴딩">폴딩</option>
+                            <option value="포장">포장</option>
+                            <option value="기타">기타</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+                <button type="button" class="btn btn-primary" onclick="registerEquipment()">
+                    <i data-feather="plus" class="me-1"></i>
+                    등록
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
 <script>
+function showEquipmentModal() {
+    const modal = new bootstrap.Modal(document.getElementById('equipmentModal'));
+    modal.show();
+}
+
+function registerEquipment() {
+    const form = document.getElementById('equipmentForm');
+    const formData = new FormData(form);
+    
+    const data = {
+        project_name: formData.get('project_name'),
+        equipment_name: formData.get('equipment_name'),
+        unit_name: formData.get('unit_name')
+    };
+    
+    // 입력 검증
+    if (!data.project_name || !data.equipment_name || !data.unit_name) {
+        alert('모든 필수 항목을 입력해주세요.');
+        return;
+    }
+    
+    fetch('/register_equipment', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert(result.message);
+            // 설비 선택 옵션에 새로운 설비 추가
+            const equipmentSelect = document.getElementById('equipmentSelect');
+            const newOption = document.createElement('option');
+            newOption.value = result.equipment_id;
+            newOption.textContent = `${data.project_name} - ${data.equipment_name} - ${data.unit_name}`;
+            newOption.selected = true;
+            equipmentSelect.appendChild(newOption);
+            
+            // 모달 닫기
+            const modal = bootstrap.Modal.getInstance(document.getElementById('equipmentModal'));
+            modal.hide();
+            
+            // 폼 초기화
+            form.reset();
+        } else {
+            alert('오류: ' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('설비 등록 중 오류가 발생했습니다.');
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+    // BOM 업로드 폼 제출 시 설비 선택 검증
+    const bomForm = document.getElementById('bomUploadForm');
+    if (bomForm) {
+        bomForm.addEventListener('submit', function(e) {
+            const equipmentSelect = document.getElementById('equipmentSelect');
+            if (!equipmentSelect.value) {
+                e.preventDefault();
+                alert('설비를 선택해주세요.');
+                equipmentSelect.focus();
+                return;
+            }
+        });
+    }
     // 파일 업로드 폼 제출 시 로딩 상태 표시
     const forms = document.querySelectorAll('form[enctype="multipart/form-data"]');
     

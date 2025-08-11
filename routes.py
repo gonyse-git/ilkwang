@@ -403,10 +403,14 @@ def handle_bom_upload():
     
     file = request.files['file']
     description = request.form.get('description', '')
-    bom_type = request.form.get('bom_type', 'new')
+    equipment_id = request.form.get('equipment_id')
     
     if file.filename == '':
         flash('파일을 선택해주세요.', 'error')
+        return redirect(request.url)
+    
+    if not equipment_id:
+        flash('설비를 선택해주세요.', 'error')
         return redirect(request.url)
     
     if file and allowed_file(file.filename):
@@ -421,8 +425,8 @@ def handle_bom_upload():
             bom_upload.filename = filename
             bom_upload.file_path = file_path
             bom_upload.uploaded_by = get_current_user().id
+            bom_upload.equipment_id = int(equipment_id)
             bom_upload.description = description
-            bom_upload.bom_type = bom_type
             db.session.add(bom_upload)
             db.session.commit()
             
@@ -475,7 +479,6 @@ def compare():
     
     old_bom_id = request.args.get('old_bom_id', type=int)
     new_bom_id = request.args.get('new_bom_id', type=int)
-    selected_equipment_id = request.args.get('equipment_id', type=int)
     
     comparison_result = None
     
@@ -514,7 +517,6 @@ def compare():
                 analysis.old_bom_id = old_bom_id
                 analysis.new_bom_id = new_bom_id
                 analysis.analyzed_by = get_current_user().id
-                analysis.equipment_id = selected_equipment_id
                 analysis.total_old_cost = comparison_result.get('stats', {}).get('total_old_cost', 0)
                 analysis.total_new_cost = comparison_result.get('stats', {}).get('total_new_cost', 0)
                 analysis.cost_difference = comparison_result.get('stats', {}).get('cost_difference', 0)
@@ -573,8 +575,7 @@ def compare():
                          equipments=equipments,
                          comparison_result=comparison_result,
                          old_bom_id=old_bom_id,
-                         new_bom_id=new_bom_id,
-                         selected_equipment_id=selected_equipment_id)
+                         new_bom_id=new_bom_id)
 
 @app.route('/save_analysis', methods=['POST'])
 def save_analysis():
@@ -907,16 +908,17 @@ def register_equipment():
         data = request.get_json()
         
         # 입력 검증
-        if not data.get('equipment_name') or not data.get('project_name'):
+        if not data.get('project_name') or not data.get('equipment_name') or not data.get('unit_name'):
             return jsonify({
                 'success': False,
-                'message': '설비명과 프로젝트명을 모두 입력해주세요.'
+                'message': '프로젝트명, 설비명, 유닛명을 모두 입력해주세요.'
             }), 400
         
-        # 중복 확인 (같은 설비명과 프로젝트명)
+        # 중복 확인 (같은 프로젝트명, 설비명, 유닛명)
         existing = Equipment.query.filter_by(
-            equipment_name=data['equipment_name'],
             project_name=data['project_name'],
+            equipment_name=data['equipment_name'],
+            unit_name=data['unit_name'],
             created_by=get_current_user().id,
             active=True
         ).first()
@@ -924,19 +926,20 @@ def register_equipment():
         if existing:
             return jsonify({
                 'success': False,
-                'message': '이미 등록된 설비명과 프로젝트명입니다.'
+                'message': '이미 등록된 프로젝트명, 설비명, 유닛명입니다.'
             }), 400
         
         # 새 설비 생성
         equipment = Equipment()
-        equipment.equipment_name = data['equipment_name']
         equipment.project_name = data['project_name']
+        equipment.equipment_name = data['equipment_name']
+        equipment.unit_name = data['unit_name']
         equipment.created_by = get_current_user().id
         
         db.session.add(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.equipment_name} - {equipment.project_name}")
+        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.project_name} - {equipment.equipment_name} - {equipment.unit_name}")
         
         return jsonify({
             'success': True,
@@ -966,19 +969,19 @@ def delete_equipment(equipment_id):
                 'message': '관리자만 설비를 삭제할 수 있습니다.'
             }), 403
         
-        # 해당 설비로 진행된 분석이 있는지 확인
-        analysis_count = BOMAnalysis.query.filter_by(equipment_id=equipment_id).count()
-        if analysis_count > 0:
+        # 해당 설비로 업로드된 BOM이 있는지 확인
+        bom_count = BOMUpload.query.filter_by(equipment_id=equipment_id).count()
+        if bom_count > 0:
             return jsonify({
                 'success': False,
-                'message': f'이 설비로 진행된 분석이 {analysis_count}건 있어 삭제할 수 없습니다.'
+                'message': f'이 설비로 업로드된 BOM이 {bom_count}건 있어 삭제할 수 없습니다.'
             }), 400
         
         # 설비 삭제
         db.session.delete(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} deleted equipment: {equipment.equipment_name} - {equipment.project_name}")
+        app.logger.info(f"User {get_current_user().id} deleted equipment: {equipment.project_name} - {equipment.equipment_name} - {equipment.unit_name}")
         
         return jsonify({
             'success': True,
