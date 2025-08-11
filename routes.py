@@ -268,14 +268,14 @@ def material_master():
         ).all()
         materials.extend(deleted_materials)
     
-    # 기준정보 등록 이력 조회 (모든 업로드 이력 - 과거 파일들 포함)
+    # 파일 업로드 로그 조회 - 각 업로드 이벤트별로 그룹화
     from sqlalchemy import func, distinct
     
-    # MaterialMaster에서 모든 업로드별 그룹화된 이력 조회 (active=True와 False 모두 포함)
+    # 각 업로드 시점(upload_date)별로 파일 업로드 로그 생성
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
         MaterialMaster.upload_date,
-        func.count(distinct(MaterialMaster.material_code)).label('material_count'),
+        func.count(MaterialMaster.id).label('material_count'),
         User.name.label('uploader_name'),
         User.username.label('uploader_username')
     )\
@@ -284,7 +284,7 @@ def material_master():
     .order_by(MaterialMaster.upload_date.desc())\
     .all()
     
-    # 결과를 딕셔너리 형태로 변환
+    # 파일 업로드 로그를 딕셔너리 형태로 변환
     material_uploads = []
     for upload in material_uploads_query:
         material_uploads.append({
