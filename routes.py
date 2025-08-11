@@ -269,9 +269,9 @@ def material_master():
         materials.extend(deleted_materials)
     
     # 기준정보 등록 이력 조회 (모든 업로드 이력)
-    from sqlalchemy import func
+    from sqlalchemy import func, distinct
     
-    # 각 업로드별 자재 개수와 업로드 정보 조회
+    # 각 업로드별 자재 개수와 업로드 정보 조회 (active=True와 active=False 모두 포함)
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
         MaterialMaster.upload_date,
@@ -279,7 +279,6 @@ def material_master():
         User.name.label('uploader_name'),
         User.username.label('uploader_username')
     )\
-    .filter_by(active=True)\
     .join(User, MaterialMaster.uploaded_by == User.id)\
     .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date, User.name, User.username)\
     .order_by(MaterialMaster.upload_date.desc())\
