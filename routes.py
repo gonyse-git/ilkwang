@@ -871,73 +871,89 @@ def download_analysis_excel(analysis_id):
             }
             excel_data.append(row)
         
-        # 메모리에서 엑셀 파일 생성
-        output = BytesIO()
+        # openpyxl을 직접 사용하여 엑셀 파일 생성
+        from openpyxl import Workbook
         
-        # ExcelWriter를 사용하여 다중 시트 생성
-        with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            # 1. 분석 요약 시트 생성 (항상 먼저 생성하여 visible sheet 확보)
-            equipment_info = ''
-            if analysis.equipment:
-                equipment_info = f"{analysis.equipment.equipment_name} - {analysis.equipment.project_name}"
-            else:
-                equipment_info = '미선택'
+        output = BytesIO()
+        wb = Workbook()
+        
+        # 기본 워크시트 사용
+        ws = wb.active
+        ws.title = "분석요약"
+        
+        # 설비정보 생성
+        equipment_info = ''
+        if analysis.equipment:
+            equipment_info = f"{analysis.equipment.equipment_name} - {analysis.equipment.project_name}"
+        else:
+            equipment_info = '미선택'
+        
+        # 분석 요약 데이터 작성
+        summary_data = [
+            ['항목', '값'],
+            ['분석명', analysis.analysis_name or f'분석_{analysis.id}'],
+            ['설비정보', equipment_info],
+            ['분석일시', analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S')],
+            ['Old BOM', analysis.old_bom.filename if analysis.old_bom else '알 수 없음'],
+            ['New BOM', analysis.new_bom.filename if analysis.new_bom else '알 수 없음'],
+            ['Old BOM 원가', f"{analysis.total_old_cost:,.0f}원" if analysis.total_old_cost else '0원'],
+            ['New BOM 원가', f"{analysis.total_new_cost:,.0f}원" if analysis.total_new_cost else '0원'],
+            ['원가 차이', f"{analysis.cost_difference:+,.0f}원" if analysis.cost_difference else '0원'],
+            ['신규 추가', f"{analysis.added_items_count}개"],
+            ['삭제', f"{analysis.deleted_items_count}개"],
+            ['변경', f"{analysis.changed_items_count}개"],
+            ['조회불가', f"{len(analysis.excluded_materials)}개" if analysis.excluded_materials else "0개"]
+        ]
+        
+        # 분석요약 시트에 데이터 작성
+        for row_data in summary_data:
+            ws.append(row_data)
+        
+        # 상세 변경사항 시트 생성
+        ws2 = wb.create_sheet("상세변경사항")
+        if excel_data:
+            # 헤더 작성
+            headers = ['구분', '레벨', '자재코드', '자재명', 'Old 수량', 'New 수량', '수량 차이', 'Old 단가', 'New 단가', '단가 차이', 'Old SUM', 'New SUM', '원가 차이']
+            ws2.append(headers)
             
-            # 분석 요약 데이터 준비
-            summary_rows = [
-                ['분석명', analysis.analysis_name or f'분석_{analysis.id}'],
-                ['설비정보', equipment_info],
-                ['분석일시', analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S')],
-                ['Old BOM', analysis.old_bom.filename if analysis.old_bom else '알 수 없음'],
-                ['New BOM', analysis.new_bom.filename if analysis.new_bom else '알 수 없음'],
-                ['Old BOM 원가', f"{analysis.total_old_cost:,.0f}원" if analysis.total_old_cost else '0원'],
-                ['New BOM 원가', f"{analysis.total_new_cost:,.0f}원" if analysis.total_new_cost else '0원'],
-                ['원가 차이', f"{analysis.cost_difference:+,.0f}원" if analysis.cost_difference else '0원'],
-                ['신규 추가', f"{analysis.added_items_count}개"],
-                ['삭제', f"{analysis.deleted_items_count}개"],
-                ['변경', f"{analysis.changed_items_count}개"],
-                ['조회불가', f"{len(analysis.excluded_materials)}개" if analysis.excluded_materials else "0개"]
-            ]
-            
-            summary_df = pd.DataFrame(summary_rows, columns=['항목', '값'])
-            summary_df.to_excel(writer, sheet_name='분석요약', index=False)
-            
-            # 2. 상세 변경사항 시트 생성
-            if excel_data:  # 변경사항이 있는 경우만 생성
-                df = pd.DataFrame(excel_data)
-                df.to_excel(writer, sheet_name='상세변경사항', index=False)
-            else:
-                # 변경사항이 없어도 빈 시트 생성
-                empty_df = pd.DataFrame({
-                    '구분': ['변경사항 없음'],
-                    '자재코드': [''],
-                    '자재명': [''],
-                    'Old 수량': [''],
-                    'New 수량': [''],
-                    '원가 차이': ['']
-                })
-                empty_df.to_excel(writer, sheet_name='상세변경사항', index=False)
-            
-            # 3. 제외된 자재 시트 생성
-            if analysis.excluded_materials:
-                excluded_data = []
-                for excluded in analysis.excluded_materials:
-                    excluded_data.append({
-                        '자재코드': excluded.get('material_code', ''),
-                        '자재명': excluded.get('material_name', ''),
-                        '상위코드': excluded.get('parent_code', ''),
-                        '제외사유': excluded.get('reason', '자재기준정보 조회 불가')
-                    })
-                excluded_df = pd.DataFrame(excluded_data)
-                excluded_df.to_excel(writer, sheet_name='제외된자재', index=False)
-            else:
-                # 제외된 자재가 없어도 빈 시트 생성
-                empty_excluded = pd.DataFrame({
-                    '자재코드': ['제외된 자재 없음'],
-                    '자재명': [''],
-                    '제외사유': ['']
-                })
-                empty_excluded.to_excel(writer, sheet_name='제외된자재', index=False)
+            # 데이터 작성
+            for row in excel_data:
+                ws2.append([
+                    row.get('구분', ''),
+                    row.get('레벨', ''),
+                    row.get('자재코드', ''),
+                    row.get('자재명', ''),
+                    row.get('Old 수량', ''),
+                    row.get('New 수량', ''),
+                    row.get('수량 차이', ''),
+                    row.get('Old 단가', ''),
+                    row.get('New 단가', ''),
+                    row.get('단가 차이', ''),
+                    row.get('Old SUM', ''),
+                    row.get('New SUM', ''),
+                    row.get('원가 차이', '')
+                ])
+        else:
+            ws2.append(['구분', '자재코드', '자재명', '원가 차이'])
+            ws2.append(['변경사항 없음', '', '', ''])
+        
+        # 제외된 자재 시트 생성
+        ws3 = wb.create_sheet("제외된자재")
+        if analysis.excluded_materials:
+            ws3.append(['자재코드', '자재명', '상위코드', '제외사유'])
+            for excluded in analysis.excluded_materials:
+                ws3.append([
+                    excluded.get('material_code', ''),
+                    excluded.get('material_name', ''),
+                    excluded.get('parent_code', ''),
+                    excluded.get('reason', '자재기준정보 조회 불가')
+                ])
+        else:
+            ws3.append(['자재코드', '자재명', '제외사유'])
+            ws3.append(['제외된 자재 없음', '', ''])
+        
+        # 파일 저장
+        wb.save(output)
         
         output.seek(0)
         
