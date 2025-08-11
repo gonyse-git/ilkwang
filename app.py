@@ -60,6 +60,21 @@ def inject_user():
         'is_authenticated': user is not None and user.active if user else False
     }
 
+# CORS 및 보안 헤더 설정 (웹 프리뷰 호환성을 위해)
+@app.after_request
+def after_request(response):
+    # CORS 헤더 추가
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With')
+    response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
+    
+    # 캐시 방지 (개발 환경에서)
+    response.headers.add('Cache-Control', 'no-cache, no-store, must-revalidate')
+    response.headers.add('Pragma', 'no-cache')
+    response.headers.add('Expires', '0')
+    
+    return response
+
 # Create upload directory
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 

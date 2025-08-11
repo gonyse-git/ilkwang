@@ -990,13 +990,30 @@ def manage_units():
             } for unit in units]
         })
 
-@app.route('/register_equipment', methods=['POST'])
+@app.route('/register_equipment', methods=['POST', 'OPTIONS'])
 @session_login_required
 def register_equipment():
     """설비정보 등록 - 모든 사용자가 설비 등록 가능"""
+    # OPTIONS 요청 처리 (CORS preflight)
+    if request.method == 'OPTIONS':
+        response = make_response()
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add('Access-Control-Allow-Headers', "*")
+        response.headers.add('Access-Control-Allow-Methods', "*")
+        return response
+    
     try:
+        app.logger.info(f"Equipment registration request received. Content-Type: {request.content_type}")
         
         data = request.get_json()
+        if not data:
+            app.logger.error("No JSON data received")
+            return jsonify({
+                'success': False,
+                'message': '요청 데이터가 없습니다.'
+            }), 400
+        
+        app.logger.info(f"Equipment registration data: {data}")
         
         # 입력 검증
         if not data.get('project_name') or not data.get('equipment_name') or not data.get('unit_name'):
