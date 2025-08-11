@@ -217,17 +217,33 @@
             </div>
             <div class="card-body">
                 <form id="equipmentForm" class="row g-3">
-                    <div class="col-md-4">
-                        <label for="equipment_name" class="form-label">설비명</label>
-                        <input type="text" class="form-control" id="equipment_name" name="equipment_name" 
-                               placeholder="설비명을 입력하세요" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label for="project_name" class="form-label">프로젝트명</label>
+                    <div class="col-md-3">
+                        <label for="project_name" class="form-label">프로젝트명 <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="project_name" name="project_name" 
                                placeholder="프로젝트명을 입력하세요" required>
                     </div>
-                    <div class="col-md-4 d-flex align-items-end">
+                    <div class="col-md-3">
+                        <label for="equipment_name" class="form-label">설비명 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="equipment_name" name="equipment_name" 
+                               placeholder="설비명을 입력하세요" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="unit_name" class="form-label">유닛명 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="unit_name" name="unit_name" required>
+                            <option value="">유닛을 선택하세요</option>
+                            <option value="언코일러">언코일러</option>
+                            <option value="롤포밍">롤포밍</option>
+                            <option value="펀칭">펀칭</option>
+                            <option value="절단">절단</option>
+                            <option value="스택커">스택커</option>
+                            <option value="팔레트">팔레트</option>
+                            <option value="인라인">인라인</option>
+                            <option value="폴딩">폴딩</option>
+                            <option value="포장">포장</option>
+                            <option value="기타">기타</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
                         <button type="submit" class="btn btn-success w-100">
                             <i data-feather="plus" class="me-1"></i>
                             설비 등록
@@ -256,8 +272,9 @@
                         <thead class="table-light">
                             <tr>
                                 <th style="width: 5%;">#</th>
-                                <th style="width: 35%;">설비명</th>
-                                <th style="width: 35%;">프로젝트명</th>
+                                <th style="width: 25%;">프로젝트명</th>
+                                <th style="width: 25%;">설비명</th>
+                                <th style="width: 20%;">유닛명</th>
                                 <th style="width: 15%;">등록일</th>
                                 <th style="width: 10%;" class="text-center">작업</th>
                             </tr>
@@ -266,8 +283,9 @@
                             {% for equipment in equipments %}
                             <tr>
                                 <td>{{ loop.index }}</td>
-                                <td>{{ equipment.equipment_name }}</td>
                                 <td>{{ equipment.project_name }}</td>
+                                <td>{{ equipment.equipment_name }}</td>
+                                <td>{{ equipment.unit_name or '-' }}</td>
                                 <td>
                                     <small class="text-muted">
                                         {{ equipment.created_at.strftime('%Y-%m-%d') }}
@@ -758,9 +776,16 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const formData = new FormData(this);
             const equipmentData = {
+                project_name: formData.get('project_name'),
                 equipment_name: formData.get('equipment_name'),
-                project_name: formData.get('project_name')
+                unit_name: formData.get('unit_name')
             };
+            
+            // 입력 검증
+            if (!equipmentData.project_name || !equipmentData.equipment_name || !equipmentData.unit_name) {
+                alert('프로젝트명, 설비명, 유닛명을 모두 입력해주세요.');
+                return;
+            }
             
             fetch('/register_equipment', {
                 method: 'POST',
