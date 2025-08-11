@@ -726,10 +726,147 @@ def history():
         analyses = BOMAnalysis.query.order_by(BOMAnalysis.analysis_date.desc())\
                                    .paginate(page=page, per_page=10, error_out=False)
         
-        return render_template('history.html', analyses=analyses)
+        # 기준정보 등록 이력 조회 (upload_date 기준으로 그룹화하여 고유한 업로드만 가져오기)
+        from sqlalchemy import func
+        material_uploads = db.session.query(
+            MaterialMaster.uploaded_by,
+            MaterialMaster.upload_date,
+            func.count(MaterialMaster.id).label('material_count'),
+            User.name.label('uploader_name'),
+            User.username.label('uploader_username')
+        )\
+        .filter_by(active=True)\
+        .join(User, MaterialMaster.uploaded_by == User.id)\
+        .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date, User.name, User.username)\
+        .order_by(MaterialMaster.upload_date.desc())\
+        .all()
+        
+        return render_template('history.html', analyses=analyses, material_uploads=material_uploads)
     except Exception as e:
         app.logger.error(f"Error in history route: {str(e)}")
         return f"History Error: {str(e)}", 500
+
+@app.route('/download_material_master/<int:uploaded_by>/<path:upload_date>')
+@session_login_required
+def download_material_master(uploaded_by, upload_date):
+    """자재기준정보 다운로드"""
+    try:
+        from datetime import datetime
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment
+        from io import BytesIO
+        
+        # 날짜 문자열을 datetime 객체로 변환
+        upload_datetime = datetime.strptime(upload_date, '%Y-%m-%d %H:%M:%S')
+        
+        # 해당 업로드 일시의 자재기준정보 조회
+        materials = MaterialMaster.query.filter_by(
+            uploaded_by=uploaded_by,
+            active=True
+        ).filter(
+            MaterialMaster.upload_date >= upload_datetime,
+            MaterialMaster.upload_date < upload_datetime.replace(second=59, microsecond=999999)
+        ).all()
+        
+        if not materials:
+            return jsonify({'error': '해당 기준정보를 찾을 수 없습니다.'}), 404
+        
+        # 엑셀 파일 생성
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "자재기준정보"
+        
+        # 헤더 설정
+        headers = ['자재코드', '자재명', '단위', '단가', '공급업체', '카테고리', '등록일시']
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(start_color='E6E6FA', end_color='E6E6FA', fill_type='solid')
+            cell.alignment = Alignment(horizontal='center')
+        
+        # 데이터 입력
+        for row, material in enumerate(materials, 2):
+            ws.cell(row=row, column=1, value=material.material_code)
+            ws.cell(row=row, column=2, value=material.material_name)
+            ws.cell(row=row, column=3, value=material.unit or '')
+            ws.cell(row=row, column=4, value=material.unit_price or 0)
+            ws.cell(row=row, column=5, value=material.supplier or '')
+            ws.cell(row=row, column=6, value=material.category or '')
+            ws.cell(row=row, column=7, value=material.upload_date.strftime('%Y-%m-%d %H:%M:%S'))
+        
+        # 컬럼 너비 자동 조정
+        for column in ws.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 30)
+            ws.column_dimensions[column_letter].width = adjusted_width
+        
+        # BytesIO를 사용하여 메모리에서 파일 생성
+        excel_file = BytesIO()
+        wb.save(excel_file)
+        excel_file.seek(0)
+        
+        filename = f"자재기준정보_{upload_datetime.strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
+        return send_file(
+            excel_file,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=filename
+        )
+        
+    except Exception as e:
+        app.logger.error(f"Error downloading material master: {str(e)}")
+        return jsonify({'error': '다운로드 중 오류가 발생했습니다.'}), 500
+
+@app.route('/delete_material_upload/<int:uploaded_by>/<path:upload_date>', methods=['DELETE'])
+@session_login_required
+def delete_material_upload(uploaded_by, upload_date):
+    """자재기준정보 등록이력 삭제"""
+    try:
+        # 관리자 권한 확인
+        if not get_current_user().can_modify_master_data():
+            return jsonify({
+                'success': False,
+                'message': '관리자만 기준정보를 삭제할 수 있습니다.'
+            }), 403
+        
+        from datetime import datetime
+        
+        # 날짜 문자열을 datetime 객체로 변환
+        upload_datetime = datetime.strptime(upload_date, '%Y-%m-%d %H:%M:%S')
+        
+        # 해당 업로드 일시의 자재기준정보 삭제
+        deleted_count = MaterialMaster.query.filter_by(
+            uploaded_by=uploaded_by
+        ).filter(
+            MaterialMaster.upload_date >= upload_datetime,
+            MaterialMaster.upload_date < upload_datetime.replace(second=59, microsecond=999999)
+        ).delete()
+        
+        db.session.commit()
+        
+        app.logger.info(f"User {get_current_user().id} deleted material upload: {upload_date} ({deleted_count} records)")
+        
+        return jsonify({
+            'success': True,
+            'message': f'{deleted_count}건의 자재기준정보가 삭제되었습니다.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error deleting material upload: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '삭제 중 오류가 발생했습니다.'
+        }), 500
 
 @app.route('/analysis/<int:analysis_id>')
 @session_login_required
