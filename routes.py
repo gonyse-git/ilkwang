@@ -881,12 +881,17 @@ def download_analysis_excel(analysis_id):
         ws = wb.active
         ws.title = "분석요약"
         
-        # 설비정보 생성
-        equipment_info = ''
-        if analysis.equipment:
-            equipment_info = f"{analysis.equipment.equipment_name} - {analysis.equipment.project_name}"
-        else:
-            equipment_info = '미선택'
+        # 설비정보 생성 - old_bom 또는 new_bom에서 equipment 정보 가져오기
+        equipment_info = '미선택'
+        try:
+            if analysis.old_bom and analysis.old_bom.equipment:
+                eq = analysis.old_bom.equipment
+                equipment_info = f"{eq.equipment_name} - {eq.project_name}"
+            elif analysis.new_bom and analysis.new_bom.equipment:
+                eq = analysis.new_bom.equipment
+                equipment_info = f"{eq.equipment_name} - {eq.project_name}"
+        except AttributeError:
+            equipment_info = '설비 정보 없음'
         
         # 분석 요약 데이터 작성
         summary_data = [
