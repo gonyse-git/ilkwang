@@ -39,14 +39,15 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 5%;">#</th>
-                        <th style="width: 18%;">분석명</th>
-                        <th style="width: 10%;">분석일시</th>
+                        <th style="width: 16%;">분석명</th>
+                        <th style="width: 8%;">이름</th>
+                        <th style="width: 9%;">분석일시</th>
                         <th style="width: 12%;">설비/프로젝트</th>
-                        <th style="width: 14%;">Old BOM</th>
-                        <th style="width: 14%;">New BOM</th>
-                        <th style="width: 12%;" class="text-end">원가 차이</th>
-                        <th style="width: 7%;" class="text-center">다운로드</th>
-                        <th style="width: 8%;" class="text-center">작업</th>
+                        <th style="width: 13%;">Old BOM</th>
+                        <th style="width: 13%;">New BOM</th>
+                        <th style="width: 11%;" class="text-end">원가 차이</th>
+                        <th style="width: 6%;" class="text-center">다운로드</th>
+                        <th style="width: 7%;" class="text-center">작업</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -56,6 +57,10 @@
                         <td>{{ ((analyses.page - 1) * analyses.per_page + loop.index) }}</td>
                         <td>
                             <div class="fw-semibold">{{ analysis.analysis_name }}</div>
+                        </td>
+                        <td>
+                            <small class="fw-semibold">{{ analysis.analyzer.name if analysis.analyzer else '알 수 없음' }}</small><br>
+                            <small class="text-muted">{{ analysis.analyzer.username if analysis.analyzer else '-' }}</small>
                         </td>
                         <td>
                             <small class="text-muted">
