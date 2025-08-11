@@ -902,22 +902,7 @@ def download_analysis_excel(analysis_id):
         app.logger.error(f"Error downloading Excel for analysis {analysis_id}: {str(e)}")
         return f"엑셀 다운로드 중 오류가 발생했습니다: {str(e)}", 500
 
-@app.route('/upload')
-@session_login_required
-def upload():
-    """파일 업로드 페이지"""
-    # 전체 설비 목록 조회 (모든 사용자가 모든 설비 볼 수 있음)
-    equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
-    # 유닛 목록 조회
-    units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
-    
-    return render_template('upload.html', equipments=equipments, units=units)
-
-@app.route('/material_upload', methods=['POST'])
-@session_login_required
-def material_upload():
-    """자재기준정보 업로드 처리"""
-    return handle_material_upload()
+# 파일 업로드 라우트 제거 - BOM 분석 페이지에서 통합 처리
 
 @app.route('/manage_units', methods=['GET', 'POST', 'DELETE'])
 @session_login_required
