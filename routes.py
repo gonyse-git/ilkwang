@@ -91,8 +91,8 @@ def dashboard():
 
 
 
-@app.route('/register', methods=['GET', 'POST'])
-def register():
+@app.route('/signup', methods=['GET', 'POST'])
+def signup():
     """회원가입 페이지"""
     if session.get('authenticated') and session.get('user_id'):
         return redirect(url_for('dashboard'))
@@ -486,7 +486,7 @@ def bom_upload():
 
 @app.route('/register')
 @session_login_required  
-def register_page():
+def register():
     """등록 페이지 - BOM 파일 업로드 및 설비 등록"""
     # 전체 BOM 업로드 목록 조회
     bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
