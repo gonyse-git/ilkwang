@@ -464,7 +464,7 @@ def handle_bom_upload():
     else:
         flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
     
-    return redirect(url_for('compare'))
+    return redirect(url_for('register'))
 
 @app.route('/bom_upload', methods=['POST', 'OPTIONS'])
 @session_login_required
