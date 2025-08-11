@@ -1,6 +1,6 @@
 import os
 from datetime import timedelta
-from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response
+from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response, send_file
 # Flask-Login 완전 제거 - 순수 세션 기반 인증만 사용
 from werkzeug.utils import secure_filename
 from app import app, db
@@ -271,7 +271,7 @@ def material_master():
     # 파일 업로드 로그 조회 - 초 단위로 그룹핑하여 파일별로 표시
     from sqlalchemy import func, distinct, text
     
-    # 초 단위로 반올림된 업로드 시간별로 그룹핑
+    # 초 단위로 반올림된 업로드 시간별로 그룹핑 (활성 데이터만)
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
         func.date_trunc('second', MaterialMaster.upload_date).label('rounded_upload_date'),
@@ -281,6 +281,7 @@ def material_master():
         func.max(MaterialMaster.original_filename).label('original_filename')
     )\
     .join(User, MaterialMaster.uploaded_by == User.id)\
+    .filter(MaterialMaster.active == True)\
     .group_by(MaterialMaster.uploaded_by, func.date_trunc('second', MaterialMaster.upload_date))\
     .order_by(func.date_trunc('second', MaterialMaster.upload_date).desc())\
     .all()
