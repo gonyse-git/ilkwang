@@ -61,6 +61,7 @@ class MaterialMaster(db.Model):
     category = db.Column(db.String(50))
     upload_date = db.Column(db.DateTime, default=datetime.utcnow)
     uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    original_filename = db.Column(db.String(255))  # 원본 파일명 저장
     active = db.Column(db.Boolean, default=True)
     change_type = db.Column(db.String(20))  # 'new', 'updated', 'unchanged', 'deleted'
     old_unit_price = db.Column(db.Float)  # 이전 단가 (변경사항 비교용)

@@ -277,7 +277,8 @@ def material_master():
         func.date_trunc('second', MaterialMaster.upload_date).label('rounded_upload_date'),
         func.count(MaterialMaster.id).label('material_count'),
         func.max(User.name).label('uploader_name'),
-        func.max(User.username).label('uploader_username')
+        func.max(User.username).label('uploader_username'),
+        func.max(MaterialMaster.original_filename).label('original_filename')
     )\
     .join(User, MaterialMaster.uploaded_by == User.id)\
     .group_by(MaterialMaster.uploaded_by, func.date_trunc('second', MaterialMaster.upload_date))\
@@ -292,7 +293,8 @@ def material_master():
             'upload_date': upload.rounded_upload_date,
             'material_count': upload.material_count,
             'uploader_name': upload.uploader_name,
-            'uploader_username': upload.uploader_username
+            'uploader_username': upload.uploader_username,
+            'original_filename': upload.original_filename or f"자재기준정보_{upload.rounded_upload_date.strftime('%Y%m%d_%H%M%S')}.xlsx"
         })
     
     # timedelta를 템플릿에서 사용할 수 있도록 추가
@@ -367,6 +369,7 @@ def handle_material_upload():
                 material.supplier = row.get('supplier')
                 material.category = row.get('category')
                 material.uploaded_by = get_current_user().id
+                material.original_filename = file.filename  # 원본 파일명 저장
                 
                 # 변경사항 분석 (기존 데이터가 있는 경우에만)
                 if existing_materials:  # 기존 데이터가 있는 경우에만 비교
@@ -403,6 +406,7 @@ def handle_material_upload():
                         deleted_material.supplier = existing.supplier
                         deleted_material.category = existing.category
                         deleted_material.uploaded_by = get_current_user().id
+                        deleted_material.original_filename = file.filename  # 원본 파일명 저장
                         deleted_material.change_type = 'deleted'
                         deleted_material.active = False  # 삭제된 항목은 비활성화
                         db.session.add(deleted_material)
