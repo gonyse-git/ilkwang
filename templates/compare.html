@@ -1091,6 +1091,43 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
+    // BOM 업로드 폼 처리
+    const bomUploadForm = document.querySelector('form[action="/bom_upload"]');
+    if (bomUploadForm) {
+        bomUploadForm.addEventListener('submit', function(e) {
+            console.log('BOM upload form submitted');
+            
+            const fileInput = document.getElementById('bom_file');
+            const equipmentSelect = document.getElementById('equipment_id');
+            
+            console.log('File selected:', fileInput.files.length > 0 ? fileInput.files[0].name : 'No file');
+            console.log('Equipment selected:', equipmentSelect.value);
+            
+            if (!fileInput.files.length) {
+                e.preventDefault();
+                alert('파일을 선택해주세요.');
+                fileInput.focus();
+                return false;
+            }
+            
+            if (!equipmentSelect.value) {
+                e.preventDefault();
+                alert('설비를 선택해주세요.');
+                equipmentSelect.focus();
+                return false;
+            }
+            
+            // 업로드 진행 표시
+            const submitBtn = this.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<div class="spinner-border spinner-border-sm me-1" role="status"></div>업로드 중...';
+            }
+            
+            console.log('BOM upload form validation passed, submitting...');
+        });
+    }
+    
     // 설비 삭제 함수 추가
     window.deleteEquipment = function(equipmentId) {
         if (confirm('이 설비를 삭제하시겠습니까?')) {
