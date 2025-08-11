@@ -913,15 +913,25 @@ function submitModalEquipment() {
         return;
     }
 
+    console.log('Submitting equipment registration:', data);
+
     fetch('/register_equipment', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify(data)
     })
-    .then(response => response.json())
+    .then(response => {
+        console.log('Equipment registration response status:', response.status);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
     .then(result => {
+        console.log('Equipment registration result:', result);
         if (result.success) {
             alert('설비가 성공적으로 등록되었습니다.');
             
@@ -937,18 +947,22 @@ function submitModalEquipment() {
             
             // 모달 닫기
             const modal = bootstrap.Modal.getInstance(document.getElementById('equipmentModal'));
-            modal.hide();
+            if (modal) {
+                modal.hide();
+            }
             form.reset();
             
             // 페이지 새로고침으로 설비 목록 업데이트
-            location.reload();
+            setTimeout(() => {
+                location.reload();
+            }, 500);
         } else {
-            alert('설비 등록 중 오류가 발생했습니다: ' + result.message);
+            alert('설비 등록 중 오류가 발생했습니다: ' + (result.message || '알 수 없는 오류'));
         }
     })
     .catch(error => {
-        console.error('Error:', error);
-        alert('설비 등록 중 오류가 발생했습니다.');
+        console.error('Equipment registration error:', error);
+        alert('설비 등록 중 오류가 발생했습니다: ' + error.message);
     });
 }
 
