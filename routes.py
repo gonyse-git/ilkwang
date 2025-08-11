@@ -268,28 +268,28 @@ def material_master():
         ).all()
         materials.extend(deleted_materials)
     
-    # 파일 업로드 로그 조회 - 각 파일당 한 행씩 표시 (중복 제거)
-    from sqlalchemy import func, distinct
+    # 파일 업로드 로그 조회 - 초 단위로 그룹핑하여 파일별로 표시
+    from sqlalchemy import func, distinct, text
     
-    # 각 고유한 업로드 시점별로 파일 로그 조회 (DISTINCT 사용)
+    # 초 단위로 반올림된 업로드 시간별로 그룹핑
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
-        MaterialMaster.upload_date,
+        func.date_trunc('second', MaterialMaster.upload_date).label('rounded_upload_date'),
         func.count(MaterialMaster.id).label('material_count'),
         func.max(User.name).label('uploader_name'),
         func.max(User.username).label('uploader_username')
     )\
     .join(User, MaterialMaster.uploaded_by == User.id)\
-    .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date)\
-    .order_by(MaterialMaster.upload_date.desc())\
+    .group_by(MaterialMaster.uploaded_by, func.date_trunc('second', MaterialMaster.upload_date))\
+    .order_by(func.date_trunc('second', MaterialMaster.upload_date).desc())\
     .all()
     
-    # 파일별 업로드 로그 생성 (중복 제거됨)
+    # 파일별 업로드 로그 생성 (그룹핑됨)
     material_uploads = []
     for upload in material_uploads_query:
         material_uploads.append({
             'uploaded_by': upload.uploaded_by,
-            'upload_date': upload.upload_date,
+            'upload_date': upload.rounded_upload_date,
             'material_count': upload.material_count,
             'uploader_name': upload.uploader_name,
             'uploader_username': upload.uploader_username
