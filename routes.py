@@ -871,44 +871,54 @@ def download_analysis_excel(analysis_id):
             }
             excel_data.append(row)
         
-        df = pd.DataFrame(excel_data)
-        
         # 메모리에서 엑셀 파일 생성
         output = BytesIO()
+        
+        # ExcelWriter를 사용하여 다중 시트 생성
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            # 분석 요약 시트
-            # 설비정보 생성
+            # 1. 분석 요약 시트 생성 (항상 먼저 생성하여 visible sheet 확보)
             equipment_info = ''
             if analysis.equipment:
                 equipment_info = f"{analysis.equipment.equipment_name} - {analysis.equipment.project_name}"
             else:
                 equipment_info = '미선택'
             
-            summary_data = {
-                '항목': ['분석명', '설비정보', '분석일시', 'Old BOM', 'New BOM', 'Old BOM 원가', 'New BOM 원가', '원가 차이', '신규 추가', '삭제', '변경', '조회불가'],
-                '값': [
-                    analysis.analysis_name,
-                    equipment_info,
-                    analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S'),
-                    analysis.old_bom.filename,
-                    analysis.new_bom.filename,
-                    f"{analysis.total_old_cost:,.0f}원" if analysis.total_old_cost else '',
-                    f"{analysis.total_new_cost:,.0f}원" if analysis.total_new_cost else '',
-                    f"{analysis.cost_difference:+,.0f}원" if analysis.cost_difference else '',
-                    f"{analysis.added_items_count}개",
-                    f"{analysis.deleted_items_count}개",
-                    f"{analysis.changed_items_count}개",
-                    f"{len(analysis.excluded_materials)}개" if analysis.excluded_materials else "0개"
-                ]
-            }
-            summary_df = pd.DataFrame(summary_data)
+            # 분석 요약 데이터 준비
+            summary_rows = [
+                ['분석명', analysis.analysis_name or f'분석_{analysis.id}'],
+                ['설비정보', equipment_info],
+                ['분석일시', analysis.analysis_date.strftime('%Y-%m-%d %H:%M:%S')],
+                ['Old BOM', analysis.old_bom.filename if analysis.old_bom else '알 수 없음'],
+                ['New BOM', analysis.new_bom.filename if analysis.new_bom else '알 수 없음'],
+                ['Old BOM 원가', f"{analysis.total_old_cost:,.0f}원" if analysis.total_old_cost else '0원'],
+                ['New BOM 원가', f"{analysis.total_new_cost:,.0f}원" if analysis.total_new_cost else '0원'],
+                ['원가 차이', f"{analysis.cost_difference:+,.0f}원" if analysis.cost_difference else '0원'],
+                ['신규 추가', f"{analysis.added_items_count}개"],
+                ['삭제', f"{analysis.deleted_items_count}개"],
+                ['변경', f"{analysis.changed_items_count}개"],
+                ['조회불가', f"{len(analysis.excluded_materials)}개" if analysis.excluded_materials else "0개"]
+            ]
+            
+            summary_df = pd.DataFrame(summary_rows, columns=['항목', '값'])
             summary_df.to_excel(writer, sheet_name='분석요약', index=False)
             
-            # 상세 변경사항 시트
-            if not df.empty:
+            # 2. 상세 변경사항 시트 생성
+            if excel_data:  # 변경사항이 있는 경우만 생성
+                df = pd.DataFrame(excel_data)
                 df.to_excel(writer, sheet_name='상세변경사항', index=False)
+            else:
+                # 변경사항이 없어도 빈 시트 생성
+                empty_df = pd.DataFrame({
+                    '구분': ['변경사항 없음'],
+                    '자재코드': [''],
+                    '자재명': [''],
+                    'Old 수량': [''],
+                    'New 수량': [''],
+                    '원가 차이': ['']
+                })
+                empty_df.to_excel(writer, sheet_name='상세변경사항', index=False)
             
-            # 제외된 자재 시트
+            # 3. 제외된 자재 시트 생성
             if analysis.excluded_materials:
                 excluded_data = []
                 for excluded in analysis.excluded_materials:
@@ -916,10 +926,18 @@ def download_analysis_excel(analysis_id):
                         '자재코드': excluded.get('material_code', ''),
                         '자재명': excluded.get('material_name', ''),
                         '상위코드': excluded.get('parent_code', ''),
-                        '제외사유': excluded.get('reason', '')
+                        '제외사유': excluded.get('reason', '자재기준정보 조회 불가')
                     })
                 excluded_df = pd.DataFrame(excluded_data)
                 excluded_df.to_excel(writer, sheet_name='제외된자재', index=False)
+            else:
+                # 제외된 자재가 없어도 빈 시트 생성
+                empty_excluded = pd.DataFrame({
+                    '자재코드': ['제외된 자재 없음'],
+                    '자재명': [''],
+                    '제외사유': ['']
+                })
+                empty_excluded.to_excel(writer, sheet_name='제외된자재', index=False)
         
         output.seek(0)
         
