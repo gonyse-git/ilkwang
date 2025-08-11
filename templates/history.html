@@ -64,13 +64,14 @@
                             </small>
                         </td>
                         <td>
-                            {% if analysis.equipment %}
+                            {% set equipment = analysis.old_bom.equipment if analysis.old_bom and analysis.old_bom.equipment else (analysis.new_bom.equipment if analysis.new_bom and analysis.new_bom.equipment else None) %}
+                            {% if equipment %}
                             <div class="text-truncate">
-                                <small class="fw-semibold">{{ analysis.equipment.equipment_name }}</small><br>
-                                <small class="text-muted">{{ analysis.equipment.project_name }}</small>
+                                <small class="fw-semibold">{{ equipment.equipment_name }}</small><br>
+                                <small class="text-muted">{{ equipment.project_name }}</small>
                             </div>
                             {% else %}
-                            <small class="text-muted">미선택</small>
+                            <small class="text-muted">설비 정보 없음</small>
                             {% endif %}
                         </td>
                         <td>
