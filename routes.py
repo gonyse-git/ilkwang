@@ -295,7 +295,9 @@ def material_master():
             'uploader_username': upload.uploader_username
         })
     
-    return render_template('material_master.html', materials=materials, material_uploads=material_uploads)
+    # timedelta를 템플릿에서 사용할 수 있도록 추가
+    from datetime import timedelta
+    return render_template('material_master.html', materials=materials, material_uploads=material_uploads, timedelta=timedelta)
 
 @app.route('/material_master/reset', methods=['POST'])
 @session_login_required
