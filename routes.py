@@ -397,7 +397,10 @@ def handle_material_upload():
 
 def handle_bom_upload():
     """BOM 파일 업로드 처리"""
+    app.logger.info("Starting BOM upload handling...")
+    
     if 'file' not in request.files:
+        app.logger.error("No file in request.files")
         flash('파일을 선택해주세요.', 'error')
         return redirect(request.url)
     
@@ -405,11 +408,15 @@ def handle_bom_upload():
     description = request.form.get('description', '')
     equipment_id = request.form.get('equipment_id')
     
+    app.logger.info(f"File: {file.filename}, Equipment ID: {equipment_id}")
+    
     if file.filename == '':
+        app.logger.error("Empty filename")
         flash('파일을 선택해주세요.', 'error')
         return redirect(request.url)
     
     if not equipment_id:
+        app.logger.error("No equipment_id provided")
         flash('설비를 선택해주세요.', 'error')
         return redirect(request.url)
     
@@ -459,9 +466,22 @@ def handle_bom_upload():
     
     return redirect(url_for('compare'))
 
-@app.route('/bom_upload', methods=['POST'])
+@app.route('/bom_upload', methods=['POST', 'OPTIONS'])
+@session_login_required
 def bom_upload():
     """BOM 파일 업로드 처리"""
+    # OPTIONS 요청 처리 (CORS preflight)
+    if request.method == 'OPTIONS':
+        response = make_response()
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add('Access-Control-Allow-Headers', "*")
+        response.headers.add('Access-Control-Allow-Methods', "*")
+        return response
+    
+    app.logger.info(f"BOM upload request received. Content-Type: {request.content_type}")
+    app.logger.info(f"Files in request: {list(request.files.keys())}")
+    app.logger.info(f"Form data: {dict(request.form)}")
+    
     return handle_bom_upload()
 
 @app.route('/compare', methods=['GET', 'POST'])
