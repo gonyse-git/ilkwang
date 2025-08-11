@@ -484,6 +484,22 @@ def bom_upload():
     
     return handle_bom_upload()
 
+@app.route('/register')
+@session_login_required  
+def register_page():
+    """등록 페이지 - BOM 파일 업로드 및 설비 등록"""
+    # 전체 BOM 업로드 목록 조회
+    bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
+    # 전체 설비 목록 조회
+    equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
+    # 유닛 목록 조회
+    units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
+    
+    return render_template('register.html', 
+                         bom_uploads=bom_uploads, 
+                         equipments=equipments,
+                         units=units)
+
 @app.route('/compare', methods=['GET', 'POST'])
 @session_login_required
 def compare():
