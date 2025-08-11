@@ -271,7 +271,7 @@ def material_master():
     # 파일 업로드 로그 조회 - 초 단위로 그룹핑하여 파일별로 표시
     from sqlalchemy import func, distinct, text
     
-    # 초 단위로 반올림된 업로드 시간별로 그룹핑 (활성 데이터만)
+    # 초 단위로 반올림된 업로드 시간별로 그룹핑 (모든 업로드 이력 포함)
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
         func.date_trunc('second', MaterialMaster.upload_date).label('rounded_upload_date'),
@@ -281,7 +281,6 @@ def material_master():
         func.max(MaterialMaster.original_filename).label('original_filename')
     )\
     .join(User, MaterialMaster.uploaded_by == User.id)\
-    .filter(MaterialMaster.active == True)\
     .group_by(MaterialMaster.uploaded_by, func.date_trunc('second', MaterialMaster.upload_date))\
     .order_by(func.date_trunc('second', MaterialMaster.upload_date).desc())\
     .all()
