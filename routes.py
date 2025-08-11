@@ -268,20 +268,38 @@ def material_master():
         ).all()
         materials.extend(deleted_materials)
     
-    # 기준정보 등록 이력 조회
+    # 기준정보 등록 이력 조회 (최신 업로드만)
     from sqlalchemy import func
-    material_uploads = db.session.query(
-        MaterialMaster.uploaded_by,
-        MaterialMaster.upload_date,
-        func.count(MaterialMaster.id).label('material_count'),
-        User.name.label('uploader_name'),
-        User.username.label('uploader_username')
-    )\
-    .filter_by(active=True)\
-    .join(User, MaterialMaster.uploaded_by == User.id)\
-    .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date, User.name, User.username)\
-    .order_by(MaterialMaster.upload_date.desc())\
-    .all()
+    latest_upload_date = db.session.query(func.max(MaterialMaster.upload_date))\
+        .filter_by(active=True).scalar()
+    
+    material_uploads = []
+    total_material_count = 0
+    
+    if latest_upload_date:
+        # 최신 업로드의 총 자재 개수 조회
+        total_material_count = MaterialMaster.query.filter_by(active=True).count()
+        
+        # 최신 업로드 정보 조회
+        latest_upload_info = db.session.query(
+            MaterialMaster.uploaded_by,
+            MaterialMaster.upload_date,
+            User.name.label('uploader_name'),
+            User.username.label('uploader_username')
+        )\
+        .filter(MaterialMaster.upload_date == latest_upload_date)\
+        .filter_by(active=True)\
+        .join(User, MaterialMaster.uploaded_by == User.id)\
+        .first()
+        
+        if latest_upload_info:
+            material_uploads = [{
+                'uploaded_by': latest_upload_info.uploaded_by,
+                'upload_date': latest_upload_info.upload_date,
+                'material_count': total_material_count,
+                'uploader_name': latest_upload_info.uploader_name,
+                'uploader_username': latest_upload_info.uploader_username
+            }]
     
     return render_template('material_master.html', materials=materials, material_uploads=material_uploads)
 
