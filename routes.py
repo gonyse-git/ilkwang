@@ -268,23 +268,23 @@ def material_master():
         ).all()
         materials.extend(deleted_materials)
     
-    # 파일 업로드 로그 조회 - 각 파일당 한 행씩 표시
+    # 파일 업로드 로그 조회 - 각 파일당 한 행씩 표시 (중복 제거)
     from sqlalchemy import func, distinct
     
-    # 각 업로드 파일별로 총 자료 개수 조회
+    # 각 고유한 업로드 시점별로 파일 로그 조회 (DISTINCT 사용)
     material_uploads_query = db.session.query(
         MaterialMaster.uploaded_by,
         MaterialMaster.upload_date,
         func.count(MaterialMaster.id).label('material_count'),
-        User.name.label('uploader_name'),
-        User.username.label('uploader_username')
+        func.max(User.name).label('uploader_name'),
+        func.max(User.username).label('uploader_username')
     )\
     .join(User, MaterialMaster.uploaded_by == User.id)\
-    .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date, User.name, User.username)\
+    .group_by(MaterialMaster.uploaded_by, MaterialMaster.upload_date)\
     .order_by(MaterialMaster.upload_date.desc())\
     .all()
     
-    # 파일별 업로드 로그 생성 (파일당 한 행)
+    # 파일별 업로드 로그 생성 (중복 제거됨)
     material_uploads = []
     for upload in material_uploads_query:
         material_uploads.append({
