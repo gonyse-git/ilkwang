@@ -229,19 +229,17 @@
                     </div>
                     <div class="col-md-3">
                         <label for="unit_name" class="form-label">유닛명 <span class="text-danger">*</span></label>
-                        <select class="form-select" id="unit_name" name="unit_name" required>
-                            <option value="">유닛을 선택하세요</option>
-                            <option value="언코일러">언코일러</option>
-                            <option value="롤포밍">롤포밍</option>
-                            <option value="펀칭">펀칭</option>
-                            <option value="절단">절단</option>
-                            <option value="스택커">스택커</option>
-                            <option value="팔레트">팔레트</option>
-                            <option value="인라인">인라인</option>
-                            <option value="폴딩">폴딩</option>
-                            <option value="포장">포장</option>
-                            <option value="기타">기타</option>
-                        </select>
+                        <div class="input-group">
+                            <select class="form-select" id="unit_name" name="unit_name" required>
+                                <option value="">유닛을 선택하세요</option>
+                                {% for unit in units %}
+                                <option value="{{ unit.unit_name }}">{{ unit.unit_name }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="showUnitManageModal()" title="유닛 관리">
+                                <i data-feather="settings" style="width: 16px; height: 16px;"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
                         <button type="submit" class="btn btn-success w-100">
@@ -620,6 +618,60 @@
         </div>
     </div>
 </div>
+
+<!-- 유닛 관리 모달 -->
+<div class="modal fade" id="unitManageModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i data-feather="settings" class="me-2"></i>유닛 관리
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- 새 유닛 추가 -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h6 class="mb-0">새 유닛 추가</h6>
+                    </div>
+                    <div class="card-body">
+                        <form id="addUnitForm" class="row g-3">
+                            <div class="col-md-6">
+                                <label for="newUnitName" class="form-label">유닛명 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="newUnitName" name="unit_name" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="newUnitDescription" class="form-label">설명</label>
+                                <input type="text" class="form-control" id="newUnitDescription" name="description">
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i data-feather="plus" class="me-1"></i>추가
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 기존 유닛 목록 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">등록된 유닛 목록</h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="unitsList">
+                            <!-- 동적으로 로드됨 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">닫기</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -727,8 +779,151 @@ function deleteBomFile(bomId, filename) {
     }
 }
 
+// 유닛 관리 모달
+function showUnitManageModal() {
+    const modal = new bootstrap.Modal(document.getElementById('unitManageModal'));
+    loadUnits();
+    modal.show();
+}
+
+function loadUnits() {
+    fetch('/manage_units')
+        .then(response => response.json())
+        .then(data => {
+            const unitsList = document.getElementById('unitsList');
+            if (data.units && data.units.length > 0) {
+                unitsList.innerHTML = `
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>유닛명</th>
+                                    <th>설명</th>
+                                    <th>등록일</th>
+                                    <th width="80">작업</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${data.units.map(unit => `
+                                    <tr>
+                                        <td><strong>${unit.unit_name}</strong></td>
+                                        <td>${unit.description || '-'}</td>
+                                        <td><small class="text-muted">${unit.created_at}</small></td>
+                                        <td>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" 
+                                                    onclick="deleteUnit(${unit.id}, '${unit.unit_name}')"
+                                                    title="삭제">
+                                                <i data-feather="trash-2" style="width: 12px; height: 12px;"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                feather.replace();
+            } else {
+                unitsList.innerHTML = '<p class="text-muted text-center">등록된 유닛이 없습니다.</p>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading units:', error);
+            document.getElementById('unitsList').innerHTML = '<p class="text-danger text-center">유닛 목록을 불러오는 중 오류가 발생했습니다.</p>';
+        });
+}
+
+function deleteUnit(unitId, unitName) {
+    if (confirm(`"${unitName}" 유닛을 삭제하시겠습니까?`)) {
+        fetch(`/manage_units?unit_id=${unitId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('유닛이 삭제되었습니다.');
+                loadUnits();
+                refreshUnitSelect();
+            } else {
+                alert('삭제 중 오류가 발생했습니다: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('삭제 중 오류가 발생했습니다.');
+        });
+    }
+}
+
+function refreshUnitSelect() {
+    fetch('/manage_units')
+        .then(response => response.json())
+        .then(data => {
+            const unitSelect = document.getElementById('unit_name');
+            const currentValue = unitSelect.value;
+            
+            // 옵션 초기화
+            unitSelect.innerHTML = '<option value="">유닛을 선택하세요</option>';
+            
+            // 새 옵션 추가
+            data.units.forEach(unit => {
+                const option = document.createElement('option');
+                option.value = unit.unit_name;
+                option.textContent = unit.unit_name;
+                if (option.value === currentValue) {
+                    option.selected = true;
+                }
+                unitSelect.appendChild(option);
+            });
+        })
+        .catch(error => {
+            console.error('Error refreshing unit select:', error);
+        });
+}
+
 // 페이지 로드 시 폼 제출 이벤트 리스너 추가
 document.addEventListener('DOMContentLoaded', function() {
+    // 유닛 추가 폼 처리
+    const addUnitForm = document.getElementById('addUnitForm');
+    if (addUnitForm) {
+        addUnitForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const unitData = {
+                unit_name: formData.get('unit_name'),
+                description: formData.get('description')
+            };
+            
+            if (!unitData.unit_name) {
+                alert('유닛명을 입력해주세요.');
+                return;
+            }
+            
+            fetch('/manage_units', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(unitData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('유닛이 성공적으로 추가되었습니다.');
+                    this.reset();
+                    loadUnits();
+                    refreshUnitSelect();
+                } else {
+                    alert('유닛 추가 중 오류가 발생했습니다: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('유닛 추가 중 오류가 발생했습니다.');
+            });
+        });
+    }
     // 폼 제출 시 로딩 상태 처리
     const compareForm = document.getElementById('compareForm');
     const analyzeBtn = document.getElementById('analyzeBtn');

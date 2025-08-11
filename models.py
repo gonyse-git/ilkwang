@@ -68,6 +68,23 @@ class MaterialMaster(db.Model):
     def __repr__(self):
         return f'<Material {self.material_code}: {self.material_name}>'
 
+class Unit(db.Model):
+    """유닛 관리 모델"""
+    __tablename__ = 'units'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    unit_name = db.Column(db.String(50), nullable=False, unique=True)
+    description = db.Column(db.String(200), nullable=True)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    active = db.Column(db.Boolean, default=True)
+    
+    # 관계 설정
+    creator = db.relationship('User', backref=db.backref('units', lazy=True))
+    
+    def __repr__(self):
+        return f'<Unit {self.unit_name}>'
+
 class Equipment(db.Model):
     """설비정보 모델"""
     __tablename__ = 'equipment'
