@@ -91,9 +91,9 @@ class Equipment(db.Model):
     __tablename__ = 'equipment'
     
     id = db.Column(db.Integer, primary_key=True)
+    project_code = db.Column(db.String(50), nullable=False)    # 프로젝트코드 (신규 추가)
     project_name = db.Column(db.String(100), nullable=False)   # 프로젝트명
-    equipment_name = db.Column(db.String(100), nullable=False)  # 설비명
-    unit_name = db.Column(db.String(100), nullable=False)      # 유닛명
+    equipment_name = db.Column(db.String(100), nullable=False) # 설비명 (기존 유닛명에서 이름 변경)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     active = db.Column(db.Boolean, default=True)
@@ -102,7 +102,7 @@ class Equipment(db.Model):
     bom_uploads = db.relationship('BOMUpload', backref='equipment', lazy=True)
     
     def __repr__(self):
-        return f'<Equipment {self.project_name} - {self.equipment_name} - {self.unit_name}>'
+        return f'<Equipment {self.project_code} - {self.project_name} - {self.equipment_name}>'
 
 class BOMUpload(db.Model):
     """BOM 업로드 기록 모델"""

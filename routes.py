@@ -1261,25 +1261,17 @@ def register_equipment():
         app.logger.info(f"Equipment registration data: {data}")
         
         # 입력 검증
-        if not data.get('project_name') or not data.get('equipment_name') or not data.get('unit_name'):
+        if not data.get('project_code') or not data.get('project_name') or not data.get('equipment_name'):
             return jsonify({
                 'success': False,
-                'message': '프로젝트명, 설비명, 유닛명을 모두 입력해주세요.'
+                'message': '프로젝트코드, 프로젝트명, 설비명을 모두 입력해주세요.'
             }), 400
         
-        # 유닛명이 등록된 유닛인지 확인
-        unit_exists = Unit.query.filter_by(unit_name=data['unit_name'], active=True).first()
-        if not unit_exists:
-            return jsonify({
-                'success': False,
-                'message': '등록되지 않은 유닛명입니다. 먼저 유닛을 등록해주세요.'
-            }), 400
-        
-        # 중복 확인 (같은 프로젝트명, 설비명, 유닛명)
+        # 중복 확인 (같은 프로젝트코드, 프로젝트명, 설비명)
         existing = Equipment.query.filter_by(
+            project_code=data['project_code'],
             project_name=data['project_name'],
             equipment_name=data['equipment_name'],
-            unit_name=data['unit_name'],
             created_by=get_current_user().id,
             active=True
         ).first()
@@ -1287,20 +1279,20 @@ def register_equipment():
         if existing:
             return jsonify({
                 'success': False,
-                'message': '이미 등록된 프로젝트명, 설비명, 유닛명입니다.'
+                'message': '이미 등록된 프로젝트코드, 프로젝트명, 설비명입니다.'
             }), 400
         
         # 새 설비 생성
         equipment = Equipment()
+        equipment.project_code = data['project_code']
         equipment.project_name = data['project_name']
         equipment.equipment_name = data['equipment_name']
-        equipment.unit_name = data['unit_name']
         equipment.created_by = get_current_user().id
         
         db.session.add(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.project_name} - {equipment.equipment_name} - {equipment.unit_name}")
+        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.project_code} - {equipment.project_name} - {equipment.equipment_name}")
         
         return jsonify({
             'success': True,
