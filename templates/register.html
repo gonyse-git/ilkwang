@@ -325,14 +325,14 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const formData = new FormData(this);
             const equipmentData = {
+                project_code: formData.get('project_code'),
                 project_name: formData.get('project_name'),
-                equipment_name: formData.get('equipment_name'),
-                unit_name: formData.get('unit_name')
+                equipment_name: formData.get('equipment_name')
             };
             
             // 입력 검증
-            if (!equipmentData.project_name || !equipmentData.equipment_name || !equipmentData.unit_name) {
-                alert('프로젝트명, 설비명, 유닛명을 모두 입력해주세요.');
+            if (!equipmentData.project_code || !equipmentData.project_name || !equipmentData.equipment_name) {
+                alert('프로젝트코드, 프로젝트명, 설비명을 모두 입력해주세요.');
                 return;
             }
             
@@ -408,12 +408,12 @@ function submitModalEquipment() {
     const form = document.getElementById('modalEquipmentForm');
     const formData = new FormData(form);
     const data = {
+        project_code: formData.get('project_code'),
         project_name: formData.get('project_name'),
-        equipment_name: formData.get('equipment_name'),
-        unit_name: formData.get('unit_name')
+        equipment_name: formData.get('equipment_name')
     };
 
-    if (!data.project_name || !data.equipment_name || !data.unit_name) {
+    if (!data.project_code || !data.project_name || !data.equipment_name) {
         alert('모든 필수 항목을 입력해주세요.');
         return;
     }
