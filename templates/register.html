@@ -248,7 +248,7 @@
                                         <span class="badge bg-info">{{ equipment.equipment_name }}</span>
                                     </td>
                                     <td>{{ equipment.creator.username if equipment.creator else '알 수 없음' }}</td>
-                                    <td>{{ equipment.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>{{ equipment.created_at.strftime('%Y-%m-%d %H:%M') if equipment.created_at else '미설정' }}</td>
                                     <td>
                                         <button class="btn btn-sm btn-danger" 
                                                 onclick="deleteEquipment({{ equipment.id }})" 
