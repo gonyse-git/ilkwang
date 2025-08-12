@@ -127,7 +127,7 @@
                                     <td>
                                         {% if bom.equipment %}
                                         <small class="text-muted">
-                                            {{ bom.equipment.project_name }} - {{ bom.equipment.equipment_name }} - {{ bom.equipment.unit_name }}
+                                            {{ bom.equipment.project_code }} - {{ bom.equipment.project_name }} - {{ bom.equipment.equipment_name }}
                                         </small>
                                         {% else %}
                                         <span class="text-warning">설비 정보 없음</span>
@@ -176,20 +176,28 @@
                     <form id="equipmentForm">
                         <div class="row">
                             <div class="col-md-3">
+                                <label for="project_code" class="form-label">프로젝트코드 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="project_code" name="project_code" required placeholder="예: N2024TR004">
+                            </div>
+                            <div class="col-md-3">
                                 <label for="project_name" class="form-label">프로젝트명 <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="project_name" name="project_name" required>
+                                <input type="text" class="form-control" id="project_name" name="project_name" required placeholder="프로젝트명을 입력하세요">
                             </div>
                             <div class="col-md-3">
                                 <label for="equipment_name" class="form-label">설비명 <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="equipment_name" name="equipment_name" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="unit_name" class="form-label">유닛명 <span class="text-danger">*</span></label>
-                                <select class="form-select" id="unit_name" name="unit_name" required>
-                                    <option value="">유닛을 선택하세요</option>
-                                    {% for unit in units %}
-                                    <option value="{{ unit.unit_name }}">{{ unit.unit_name }}</option>
-                                    {% endfor %}
+                                <select class="form-select" id="equipment_name" name="equipment_name" required>
+                                    <option value="">설비를 선택하세요</option>
+                                    <option value="UNCOILER">UNCOILER</option>
+                                    <option value="COIL CAR">COIL CAR</option>
+                                    <option value="ROLL_BOLTLESS">ROLL_BOLTLESS(평면 7줄 C50)</option>
+                                    <option value="ROLL_ROOF">ROLL_ROOF (3줄 / 5줄)</option>
+                                    <option value="FORMING_ROOF">FORMING_ROOF (3줄 / 5줄)</option>
+                                    <option value="FORMING_BOLTLESS">FORMING_BOLTLESS(평면)</option>
+                                    <option value="FORMING_RAIL_MOVING">FORMING_RAIL MOVING</option>
+                                    <option value="MIDDLE_FORMING_MC">MIDDLE FORMING M/C</option>
+                                    <option value="ENTRY_FRAME">ENTRY_FRAME</option>
+                                    <option value="CONVEYOR">CONVEYOR</option>
+                                    <option value="STACKER">STACKER</option>
                                 </select>
                             </div>
                             <div class="col-md-3 d-flex align-items-end">
@@ -221,9 +229,9 @@
                         <table class="table table-hover">
                             <thead class="table-light">
                                 <tr>
+                                    <th>프로젝트코드</th>
                                     <th>프로젝트명</th>
                                     <th>설비명</th>
-                                    <th>유닛명</th>
                                     <th>등록자</th>
                                     <th>등록일</th>
                                     <th>작업</th>
@@ -232,10 +240,12 @@
                             <tbody>
                                 {% for equipment in equipments %}
                                 <tr>
-                                    <td>{{ equipment.project_name }}</td>
-                                    <td>{{ equipment.equipment_name }}</td>
                                     <td>
-                                        <span class="badge bg-info">{{ equipment.unit_name }}</span>
+                                        <span class="badge bg-secondary">{{ equipment.project_code }}</span>
+                                    </td>
+                                    <td>{{ equipment.project_name }}</td>
+                                    <td>
+                                        <span class="badge bg-info">{{ equipment.equipment_name }}</span>
                                     </td>
                                     <td>{{ equipment.creator.username if equipment.creator else '알 수 없음' }}</td>
                                     <td>{{ equipment.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
@@ -435,7 +445,7 @@ function submitModalEquipment() {
             if (equipmentSelect) {
                 const newOption = document.createElement('option');
                 newOption.value = result.equipment_id;
-                newOption.textContent = `${data.project_name} - ${data.equipment_name} - ${data.unit_name}`;
+                newOption.textContent = `${data.project_code} - ${data.project_name} - ${data.equipment_name}`;
                 newOption.selected = true;
                 equipmentSelect.appendChild(newOption);
             }
