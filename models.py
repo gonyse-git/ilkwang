@@ -129,7 +129,8 @@ class BOMItem(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     upload_id = db.Column(db.Integer, db.ForeignKey('bom_uploads.id'), nullable=False)
-    level = db.Column(db.Integer, nullable=False)  # 계층 레벨
+    level = db.Column(db.Integer, nullable=False)  # 계층 레벨 (내부 처리용)
+    decimal_level = db.Column(db.String(20))  # 소수점 형식 레벨 (표시용: 1, 1.1, 1.1.1 등)
     parent_code = db.Column(db.String(50))  # 상위 코드
     material_code = db.Column(db.String(50), nullable=False)
     material_name = db.Column(db.String(200))
@@ -193,6 +194,7 @@ class BOMDifference(db.Model):
     material_name = db.Column(db.String(200))
     change_type = db.Column(db.String(20), nullable=False)  # 'added', 'deleted', 'quantity_changed', 'price_changed'
     level = db.Column(db.Integer)
+    decimal_level = db.Column(db.String(20))  # 소수점 형식 레벨 (1, 1.1, 1.1.1 등)
     
     # Old BOM 데이터
     old_quantity = db.Column(db.Float)
