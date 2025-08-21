@@ -1,6 +1,14 @@
 # 일광대시보드 (Ilgwang Dashboard)
 
 ## Recent Changes (2025-08-21)
+- ✅ **EQUIPMENT REGISTRATION SYSTEM OVERHAUL**: Completely restructured equipment system from project_code/project_name/equipment_name to equipment_name/type_name/description format
+- ✅ Removed old project_code and project_name columns from equipment table
+- ✅ Added EquipmentType model with sample types (타입1, 타입2, 타입3)
+- ✅ Added 116 equipment items from user-provided specifications (initially had 428 due to duplicates, cleaned to unique names)
+- ✅ Updated register.html template for new equipment registration fields
+- ✅ Modified register_equipment route to handle new field structure
+- ✅ Fixed JavaScript errors and removed deprecated modal functionality
+- ✅ Updated all equipment-related routes to include equipment_types data
 - ✅ **LEVEL SYSTEM OVERHAUL**: Converted BOM level numbering from integer format (0,1,2,3,4) to decimal format (1, 1.1, 1.1.1, 1.1.1.1, 1.1.1.1.1)
 - ✅ Added decimal_level column to BOMItem and BOMDifference models
 - ✅ Updated existing BOM data (268 items) to new decimal level format
