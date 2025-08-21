@@ -1,6 +1,16 @@
 # 일광대시보드 (Ilgwang Dashboard)
 
-## Recent Changes (2025-08-07)
+## Recent Changes (2025-08-21)
+- ✅ **LEVEL SYSTEM OVERHAUL**: Converted BOM level numbering from integer format (0,1,2,3,4) to decimal format (1, 1.1, 1.1.1, 1.1.1.1, 1.1.1.1.1)
+- ✅ Added decimal_level column to BOMItem and BOMDifference models
+- ✅ Updated existing BOM data (268 items) to new decimal level format
+- ✅ Enhanced BOMParser.convert_level_to_decimal() function for automatic level conversion
+- ✅ Updated CostCalculator to include decimal_level in comparison results
+- ✅ Modified compare.html template to display new decimal level format
+- ✅ Updated all analysis saving functions to include decimal_level field
+- ✅ Maintained backward compatibility with integer level for internal processing
+
+## Previous Changes (2025-08-07)
 - ✅ Fixed favicon.ico 500 error with proper routing
 - ✅ Created complete registration system with register.html template
 - ✅ Resolved login/authentication issues - curl tests confirm working system
@@ -39,13 +49,14 @@ The backend is built with Flask, employing a blueprints pattern for organized ro
 SQLAlchemy serves as the ORM with a declarative base model pattern. While SQLite is used for development, the system is compatible with PostgreSQL via a `DATABASE_URL` environment variable. Connection pooling is configured with pool recycling and pre-ping for enhanced reliability. Key models include user management with role-based permissions, material master data with change tracking, BOM upload tracking and version management, analysis results storage with hierarchical difference tracking, and BOM items with a level-based structure for hierarchical calculations.
 
 ### Core Business Logic
-- **BOM Parser**: Intelligently maps Excel columns, supporting multiple naming conventions.
+- **BOM Parser**: Intelligently maps Excel columns, supporting multiple naming conventions. Features decimal level conversion system (0→1, 1→1.1, 2→1.1.1, etc.).
 - **Cost Calculator**: Implements a 4-stage hierarchical cost calculation system:
     1. Material master lookup for unit price.
     2. Price × Quantity calculation for each item.
     3. Bottom-up level roll-up accumulation.
     4. BOM-specified price override priority.
-- **Comparison Engine**: Detects BOM differences, tracks quantity and cost changes, and categorizes materials as common, new, or deleted. It ensures proper hierarchy handling and level-based sorting.
+- **Comparison Engine**: Detects BOM differences, tracks quantity and cost changes, and categorizes materials as common, new, or deleted. Uses decimal level format for enhanced hierarchy visualization.
+- **Level System**: Dual-level approach with integer levels for internal processing and decimal levels (1, 1.1, 1.1.1) for user-friendly display.
 - **Data Validation**: Includes multi-level validation for uploaded files and data integrity, particularly for deleted material validation.
 - **File Management**: Comprehensive BOM file deletion with related data cleanup, including analysis records and differences.
 - **Analysis History**: Automatically saves BOM comparison results, generated with timestamped names, including summary statistics, change counts, and detailed differences. Users can manage individual analyses or clear all history.
