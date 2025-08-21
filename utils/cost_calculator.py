@@ -16,10 +16,17 @@ class CostCalculator:
         # 자재기준정보에 있는 자재만 처리 (단순화)
         excluded_materials = []
         for item in bom_items:
+            # 활성화된 기준정보가 있으면 우선 사용, 없으면 최신 활성 데이터 사용
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
-                active=True
+                is_active_set=True
             ).first()
+            
+            if not material:
+                material = MaterialMaster.query.filter_by(
+                    material_code=item.material_code,
+                    active=True
+                ).first()
             
             # 자재기준정보에 없는 자재는 제외하고 계속 진행
             if not material:
@@ -137,10 +144,17 @@ class CostCalculator:
         old_items_set = set()  # Old BOM에 존재하는 모든 자재 코드 추적
         for item in old_bom_items:
             # Old BOM의 자재도 자재기준정보에서 단가 조회
+            # 활성화된 기준정보 우선 조회
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
-                active=True
+                is_active_set=True
             ).first()
+            
+            if not material:
+                material = MaterialMaster.query.filter_by(
+                    material_code=item.material_code,
+                    active=True
+                ).first()
             
             # 자재기준정보에 없는 경우 이 항목도 제외
             if not material:
@@ -173,11 +187,17 @@ class CostCalculator:
         excluded_materials = []
         
         for new_item in new_bom_items:
-            # 자재기준정보에서 단가 조회
+            # 자재기준정보에서 단가 조회 (활성화된 기준정보 우선)
             material = MaterialMaster.query.filter_by(
                 material_code=new_item.material_code,
-                active=True
+                is_active_set=True
             ).first()
+            
+            if not material:
+                material = MaterialMaster.query.filter_by(
+                    material_code=new_item.material_code,
+                    active=True
+                ).first()
             
             # 자재기준정보에 없는 경우 분석에서 제외하고 기록
             if not material:
@@ -382,11 +402,17 @@ class CostCalculator:
             if level not in level_costs:
                 level_costs[level] = {}
             
-            # 자재 단가 조회
+            # 자재 단가 조회 (활성화된 기준정보 우선)
             material = MaterialMaster.query.filter_by(
                 material_code=item.material_code,
-                active=True
+                is_active_set=True
             ).first()
+            
+            if not material:
+                material = MaterialMaster.query.filter_by(
+                    material_code=item.material_code,
+                    active=True
+                ).first()
             
             unit_price = item.unit_price or (material.unit_price if material else 0)
             item_total_cost = item.quantity * unit_price
