@@ -86,23 +86,38 @@ class Unit(db.Model):
     def __repr__(self):
         return f'<Unit {self.unit_name}>'
 
+class EquipmentType(db.Model):
+    """설비 타입 모델"""
+    __tablename__ = 'equipment_types'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    type_name = db.Column(db.String(100), nullable=False, unique=True)
+    description = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    active = db.Column(db.Boolean, default=True)
+    
+    def __repr__(self):
+        return f'<EquipmentType {self.type_name}>'
+
 class Equipment(db.Model):
     """설비정보 모델"""
     __tablename__ = 'equipment'
     
     id = db.Column(db.Integer, primary_key=True)
-    project_code = db.Column(db.String(50), nullable=False)    # 프로젝트코드 (신규 추가)
-    project_name = db.Column(db.String(100), nullable=False)   # 프로젝트명
-    equipment_name = db.Column(db.String(100), nullable=False) # 설비명 (기존 유닛명에서 이름 변경)
+    equipment_name = db.Column(db.String(100), nullable=False) # 설비명 (필수)
+    type_id = db.Column(db.Integer, db.ForeignKey('equipment_types.id'), nullable=False) # 타입 (필수)
+    description = db.Column(db.String(500))                    # 설명 (선택)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     active = db.Column(db.Boolean, default=True)
     
     # 관계
+    equipment_type = db.relationship('EquipmentType', backref='equipment_list')
     bom_uploads = db.relationship('BOMUpload', backref='equipment', lazy=True)
     
     def __repr__(self):
-        return f'<Equipment {self.project_code} - {self.project_name} - {self.equipment_name}>'
+        return f'<Equipment {self.equipment_name} - {self.equipment_type.type_name if self.equipment_type else "No Type"}>'
 
 class BOMUpload(db.Model):
     """BOM 업로드 기록 모델"""
