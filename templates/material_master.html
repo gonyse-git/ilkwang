@@ -87,12 +87,14 @@
                     <table class="table table-hover mb-0">
                         <thead class="table-light sticky-top">
                             <tr>
-                                <th style="width: 35%;">파일명</th>
-                                <th style="width: 20%;">등록자</th>
+                                <th style="width: 30%;">파일명</th>
+                                <th style="width: 18%;">등록자</th>
                                 <th style="width: 15%;">등록일시</th>
-                                <th style="width: 10%;" class="text-center">건수</th>
-                                <th style="width: 10%;" class="text-center">다운로드</th>
-                                <th style="width: 10%;" class="text-center">삭제</th>
+                                <th style="width: 8%;" class="text-center">건수</th>
+                                <th style="width: 8%;" class="text-center">상태</th>
+                                <th style="width: 8%;" class="text-center">활성화</th>
+                                <th style="width: 7%;" class="text-center">다운로드</th>
+                                <th style="width: 6%;" class="text-center">삭제</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -113,6 +115,27 @@
                                 </td>
                                 <td class="text-center">
                                     <span class="badge bg-info">{{ "{:,}".format(upload['material_count']) }}건</span>
+                                </td>
+                                <td class="text-center">
+                                    {% if upload['is_active_set'] %}
+                                    <span class="badge bg-success">활성</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">비활성</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if not upload['is_active_set'] %}
+                                    <button class="btn btn-sm btn-outline-success" 
+                                            onclick="activateMaterialSet('{{ upload['uploaded_by'] }}', '{{ upload['upload_date'].strftime('%Y-%m-%d %H:%M:%S') }}')"
+                                            title="비교 분석용 기준정보로 활성화">
+                                        <i data-feather="check-circle"></i>
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-success" disabled
+                                            title="현재 활성화된 기준정보">
+                                        <i data-feather="check-circle"></i>
+                                    </button>
+                                    {% endif %}
                                 </td>
                                 <td class="text-center">
                                     <button class="btn btn-sm btn-outline-primary" 
@@ -356,6 +379,42 @@ function deleteMaterialUpload(uploadedBy, uploadDate) {
             button.innerHTML = originalHtml;
             console.error('Delete error:', error);
             alert('삭제 중 오류가 발생했습니다.');
+        });
+    }
+}
+
+// 자재기준정보 활성화
+function activateMaterialSet(uploadedBy, uploadDate) {
+    if (confirm('이 자재기준정보를 BOM 비교 분석용 기준정보로 활성화하시겠습니까?\\n기존 활성화된 기준정보는 비활성화됩니다.')) {
+        const button = event.target.closest('button');
+        const originalHtml = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        
+        fetch(`/activate_material_set/${uploadedBy}/${encodeURIComponent(uploadDate)}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            button.disabled = false;
+            button.innerHTML = originalHtml;
+            
+            if (data.success) {
+                alert(data.message);
+                window.location.reload();
+            } else {
+                alert('활성화 중 오류가 발생했습니다: ' + data.message);
+            }
+        })
+        .catch(error => {
+            button.disabled = false;
+            button.innerHTML = originalHtml;
+            console.error('Error:', error);
+            alert('활성화 중 오류가 발생했습니다.');
         });
     }
 }

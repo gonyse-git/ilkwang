@@ -288,13 +288,20 @@ def material_master():
     # 파일별 업로드 로그 생성 (그룹핑됨)
     material_uploads = []
     for upload in material_uploads_query:
+        # 해당 업로드의 활성화 상태 확인
+        is_active_set = db.session.query(MaterialMaster.is_active_set).filter(
+            MaterialMaster.uploaded_by == upload.uploaded_by,
+            func.date_trunc('second', MaterialMaster.upload_date) == upload.rounded_upload_date
+        ).first()
+        
         material_uploads.append({
             'uploaded_by': upload.uploaded_by,
             'upload_date': upload.rounded_upload_date,
             'material_count': upload.material_count,
             'uploader_name': upload.uploader_name,
             'uploader_username': upload.uploader_username,
-            'original_filename': upload.original_filename or f"자재기준정보_{upload.rounded_upload_date.strftime('%Y%m%d_%H%M%S')}.xlsx"
+            'original_filename': upload.original_filename or f"자재기준정보_{upload.rounded_upload_date.strftime('%Y%m%d_%H%M%S')}.xlsx",
+            'is_active_set': is_active_set[0] if is_active_set else False
         })
     
     # timedelta를 템플릿에서 사용할 수 있도록 추가
@@ -908,6 +915,45 @@ def delete_material_upload(uploaded_by, upload_date):
         return jsonify({
             'success': False,
             'message': '삭제 중 오류가 발생했습니다.'
+        }), 500
+
+@app.route('/activate_material_set/<int:uploaded_by>/<path:upload_date>', methods=['POST'])
+@session_login_required
+def activate_material_set(uploaded_by, upload_date):
+    """자재기준정보 활성화 - BOM 비교 분석용 기준정보로 설정"""
+    try:
+        from datetime import datetime
+        
+        # 날짜 문자열을 datetime 객체로 변환
+        upload_datetime = datetime.strptime(upload_date, '%Y-%m-%d %H:%M:%S')
+        
+        # 기존 모든 활성화 상태 해제
+        MaterialMaster.query.update({'is_active_set': False})
+        
+        # 선택한 업로드의 자재기준정보를 활성화
+        updated_count = MaterialMaster.query.filter_by(
+            uploaded_by=uploaded_by
+        ).filter(
+            MaterialMaster.upload_date >= upload_datetime,
+            MaterialMaster.upload_date < upload_datetime.replace(second=59, microsecond=999999)
+        ).update({'is_active_set': True})
+        
+        db.session.commit()
+        
+        app.logger.info(f"User {get_current_user().id} activated material set: {upload_date} ({updated_count} records)")
+        
+        return jsonify({
+            'success': True,
+            'message': f'자재기준정보가 BOM 비교 분석용으로 활성화되었습니다. ({updated_count}건)'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Error activating material set: {str(e)}")
+        
+        return jsonify({
+            'success': False,
+            'message': '활성화 중 오류가 발생했습니다.'
         }), 500
 
 @app.route('/analysis/<int:analysis_id>')
