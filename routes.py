@@ -1270,7 +1270,7 @@ def register_equipment():
         app.logger.info(f"Equipment registration data: {data}")
         
         # 입력 검증
-        if not data.get('equipment_name') or not data.get('type_id'):
+        if not data.get('equipment_name') or not data.get('type_name'):
             return jsonify({
                 'success': False,
                 'message': '설비명과 타입명을 모두 입력해주세요.'
@@ -1289,25 +1289,17 @@ def register_equipment():
                 'message': '이미 등록된 설비명입니다.'
             }), 400
         
-        # 타입 ID 유효성 검증
-        equipment_type = EquipmentType.query.get(data['type_id'])
-        if not equipment_type:
-            return jsonify({
-                'success': False,
-                'message': '유효하지 않은 타입입니다.'
-            }), 400
-        
         # 새 설비 생성
         equipment = Equipment()
         equipment.equipment_name = data['equipment_name']
-        equipment.type_id = data['type_id']
+        equipment.type_name = data['type_name']
         equipment.description = data.get('description', '')
         equipment.created_by = get_current_user().id
         
         db.session.add(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.equipment_name} - {equipment_type.type_name}")
+        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.equipment_name} - {equipment.type_name}")
         
         return jsonify({
             'success': True,
