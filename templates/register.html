@@ -30,32 +30,39 @@
                 </div>
                 <div class="card-body">
                     <form method="POST" enctype="multipart/form-data" action="{{ url_for('bom_upload') }}">
+                        <!-- 첫 번째 행: BOM 파일 선택과 설명 -->
                         <div class="row mb-3">
-                            <div class="col-md-4">
+                            <div class="col-md-8">
                                 <label for="bom_file" class="form-label">BOM 파일 선택</label>
                                 <input type="file" class="form-control" id="bom_file" name="file" 
                                        accept=".xlsx,.xls" required>
                                 <div class="form-text">Excel 파일(.xlsx, .xls)만 업로드 가능</div>
                             </div>
+                            <div class="col-md-4">
+                                <label for="description" class="form-label">설명 (선택)</label>
+                                <input type="text" class="form-control" id="description" name="description" 
+                                       placeholder="BOM 설명을 입력하세요">
+                            </div>
+                        </div>
+                        
+                        <!-- 두 번째 행: 필터 및 설비 선택 -->
+                        <div class="row">
                             <div class="col-md-3">
                                 <label for="type_filter" class="form-label">타입 필터</label>
                                 <select class="form-select" id="type_filter" onchange="filterEquipmentByType()">
                                     <option value="">모든 타입</option>
                                 </select>
+                                <div class="form-text">
+                                    <button type="button" class="btn btn-link btn-sm p-0 mt-1" onclick="clearFilters()">
+                                        <i data-feather="x" style="width:14px;height:14px;"></i> 필터 초기화
+                                    </button>
+                                </div>
                             </div>
                             <div class="col-md-3">
                                 <label for="equipment_search" class="form-label">설비 검색</label>
                                 <input type="text" class="form-control" id="equipment_search" 
                                        placeholder="설비명으로 검색..." onkeyup="filterEquipmentByName()">
                             </div>
-                            <div class="col-md-2">
-                                <label class="form-label">&nbsp;</label>
-                                <button type="button" class="btn btn-secondary w-100" onclick="clearFilters()">
-                                    <i data-feather="x"></i> 필터 초기화
-                                </button>
-                            </div>
-                        </div>
-                        <div class="row">
                             <div class="col-md-4">
                                 <label for="equipment_id" class="form-label">설비선택 <span class="text-danger">*</span></label>
                                 <select class="form-select" id="equipment_id" name="equipment_id" required size="6">
@@ -70,13 +77,8 @@
                                     <small>설비가 없다면 아래에서 먼저 설비를 등록해주세요</small>
                                 </div>
                             </div>
-                            <div class="col-md-3">
-                                <label for="description" class="form-label">설명 (선택)</label>
-                                <input type="text" class="form-control" id="description" name="description" 
-                                       placeholder="BOM 설명을 입력하세요">
-                            </div>
-                            <div class="col-md-3 d-flex align-items-end">
-                                <button type="submit" class="btn btn-info w-100">
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-info w-100" style="height: 38px;">
                                     <i data-feather="upload" class="me-1"></i>업로드
                                 </button>
                             </div>
