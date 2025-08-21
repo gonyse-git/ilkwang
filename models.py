@@ -106,18 +106,17 @@ class Equipment(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     equipment_name = db.Column(db.String(100), nullable=False) # 설비명 (필수)
-    type_id = db.Column(db.Integer, db.ForeignKey('equipment_types.id'), nullable=False) # 타입 (필수)
+    type_name = db.Column(db.String(100), nullable=False)      # 타입명 (필수, 직접 입력)
     description = db.Column(db.String(500))                    # 설명 (선택)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     active = db.Column(db.Boolean, default=True)
     
     # 관계
-    equipment_type = db.relationship('EquipmentType', backref='equipment_list')
     bom_uploads = db.relationship('BOMUpload', backref='equipment', lazy=True)
     
     def __repr__(self):
-        return f'<Equipment {self.equipment_name} - {self.equipment_type.type_name if self.equipment_type else "No Type"}>'
+        return f'<Equipment {self.equipment_name} - {self.type_name}>'
 
 class BOMUpload(db.Model):
     """BOM 업로드 기록 모델"""
