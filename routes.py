@@ -4,7 +4,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, s
 # Flask-Login 완전 제거 - 순수 세션 기반 인증만 사용
 from werkzeug.utils import secure_filename
 from app import app, db
-from models import User, MaterialMaster, Unit, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment
+from models import User, MaterialMaster, Unit, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment, EquipmentType
 from auth_helpers import session_login_required, get_current_user, is_authenticated, session_login, session_logout
 from flask import jsonify
 from utils.excel_handler import ExcelHandler
@@ -526,12 +526,15 @@ def register():
     bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
     # 전체 설비 목록 조회
     equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
+    # 설비 타입 목록 조회
+    equipment_types = EquipmentType.query.filter_by(active=True).order_by(EquipmentType.type_name).all()
     # 유닛 목록 조회
     units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
     
     return render_template('register.html', 
                          bom_uploads=bom_uploads, 
                          equipments=equipments,
+                         equipment_types=equipment_types,
                          units=units)
 
 @app.route('/compare', methods=['GET', 'POST'])
@@ -546,6 +549,8 @@ def compare():
     bom_uploads = BOMUpload.query.order_by(BOMUpload.upload_date.desc()).all()
     # 전체 설비 목록 조회 (모든 사용자가 모든 설비 볼 수 있음)
     equipments = Equipment.query.filter_by(active=True).order_by(Equipment.created_at.desc()).all()
+    # 설비 타입 목록 조회
+    equipment_types = EquipmentType.query.filter_by(active=True).order_by(EquipmentType.type_name).all()
     # 유닛 목록 조회
     units = Unit.query.filter_by(active=True).order_by(Unit.unit_name).all()
     
@@ -646,6 +651,7 @@ def compare():
     return render_template('compare.html', 
                          bom_uploads=bom_uploads, 
                          equipments=equipments,
+                         equipment_types=equipment_types,
                          units=units,
                          comparison_result=comparison_result,
                          old_bom_id=old_bom_id,
@@ -1264,16 +1270,14 @@ def register_equipment():
         app.logger.info(f"Equipment registration data: {data}")
         
         # 입력 검증
-        if not data.get('project_code') or not data.get('project_name') or not data.get('equipment_name'):
+        if not data.get('equipment_name') or not data.get('type_id'):
             return jsonify({
                 'success': False,
-                'message': '프로젝트코드, 프로젝트명, 설비명을 모두 입력해주세요.'
+                'message': '설비명과 타입명을 모두 입력해주세요.'
             }), 400
         
-        # 중복 확인 (같은 프로젝트코드, 프로젝트명, 설비명)
+        # 중복 확인 (같은 설비명)
         existing = Equipment.query.filter_by(
-            project_code=data['project_code'],
-            project_name=data['project_name'],
             equipment_name=data['equipment_name'],
             created_by=get_current_user().id,
             active=True
@@ -1282,20 +1286,28 @@ def register_equipment():
         if existing:
             return jsonify({
                 'success': False,
-                'message': '이미 등록된 프로젝트코드, 프로젝트명, 설비명입니다.'
+                'message': '이미 등록된 설비명입니다.'
+            }), 400
+        
+        # 타입 ID 유효성 검증
+        equipment_type = EquipmentType.query.get(data['type_id'])
+        if not equipment_type:
+            return jsonify({
+                'success': False,
+                'message': '유효하지 않은 타입입니다.'
             }), 400
         
         # 새 설비 생성
         equipment = Equipment()
-        equipment.project_code = data['project_code']
-        equipment.project_name = data['project_name']
         equipment.equipment_name = data['equipment_name']
+        equipment.type_id = data['type_id']
+        equipment.description = data.get('description', '')
         equipment.created_by = get_current_user().id
         
         db.session.add(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.project_code} - {equipment.project_name} - {equipment.equipment_name}")
+        app.logger.info(f"User {get_current_user().id} registered equipment: {equipment.equipment_name} - {equipment_type.type_name}")
         
         return jsonify({
             'success': True,

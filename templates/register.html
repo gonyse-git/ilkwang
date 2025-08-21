@@ -43,7 +43,7 @@
                                     <option value="">설비를 선택하세요</option>
                                     {% for equipment in equipments %}
                                     <option value="{{ equipment.id }}">
-                                        {{ equipment.project_name }} - {{ equipment.equipment_name }} - {{ equipment.unit_name }}
+                                        {{ equipment.equipment_name }} ({{ equipment.equipment_type.type_name if equipment.equipment_type else '타입 없음' }})
                                     </option>
                                     {% endfor %}
                                 </select>
@@ -127,7 +127,7 @@
                                     <td>
                                         {% if bom.equipment %}
                                         <small class="text-muted">
-                                            {{ bom.equipment.project_code }} - {{ bom.equipment.project_name }} - {{ bom.equipment.equipment_name }}
+                                            {{ bom.equipment.equipment_name }} - {{ bom.equipment.equipment_type.type_name if bom.equipment.equipment_type else '타입 없음' }}
                                         </small>
                                         {% else %}
                                         <span class="text-warning">설비 정보 없음</span>
@@ -175,32 +175,24 @@
                 <div class="card-body">
                     <form id="equipmentForm">
                         <div class="row">
-                            <div class="col-md-3">
-                                <label for="project_code" class="form-label">프로젝트코드 <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="project_code" name="project_code" required placeholder="예: N2024TR004">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="project_name" class="form-label">프로젝트명 <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="project_name" name="project_name" required placeholder="프로젝트명을 입력하세요">
-                            </div>
-                            <div class="col-md-3">
+                            <div class="col-md-4">
                                 <label for="equipment_name" class="form-label">설비명 <span class="text-danger">*</span></label>
-                                <select class="form-select" id="equipment_name" name="equipment_name" required>
-                                    <option value="">설비를 선택하세요</option>
-                                    <option value="UNCOILER">UNCOILER</option>
-                                    <option value="COIL CAR">COIL CAR</option>
-                                    <option value="ROLL_BOLTLESS">ROLL_BOLTLESS(평면 7줄 C50)</option>
-                                    <option value="ROLL_ROOF">ROLL_ROOF (3줄 / 5줄)</option>
-                                    <option value="FORMING_ROOF">FORMING_ROOF (3줄 / 5줄)</option>
-                                    <option value="FORMING_BOLTLESS">FORMING_BOLTLESS(평면)</option>
-                                    <option value="FORMING_RAIL_MOVING">FORMING_RAIL MOVING</option>
-                                    <option value="MIDDLE_FORMING_MC">MIDDLE FORMING M/C</option>
-                                    <option value="ENTRY_FRAME">ENTRY_FRAME</option>
-                                    <option value="CONVEYOR">CONVEYOR</option>
-                                    <option value="STACKER">STACKER</option>
+                                <input type="text" class="form-control" id="equipment_name" name="equipment_name" required placeholder="설비명을 입력하세요">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="type_id" class="form-label">타입명 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="type_id" name="type_id" required>
+                                    <option value="">타입을 선택하세요</option>
+                                    {% for equipment_type in equipment_types %}
+                                    <option value="{{ equipment_type.id }}">{{ equipment_type.type_name }}</option>
+                                    {% endfor %}
                                 </select>
                             </div>
-                            <div class="col-md-3 d-flex align-items-end">
+                            <div class="col-md-3">
+                                <label for="description" class="form-label">설명</label>
+                                <input type="text" class="form-control" id="description" name="description" placeholder="설명을 입력하세요 (선택)">
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
                                 <button type="submit" class="btn btn-primary w-100">
                                     <i data-feather="plus" class="me-1"></i>등록
                                 </button>
@@ -229,9 +221,9 @@
                         <table class="table table-hover">
                             <thead class="table-light">
                                 <tr>
-                                    <th>프로젝트코드</th>
-                                    <th>프로젝트명</th>
                                     <th>설비명</th>
+                                    <th>타입명</th>
+                                    <th>설명</th>
                                     <th>등록자</th>
                                     <th>등록일</th>
                                     <th>작업</th>
@@ -241,12 +233,12 @@
                                 {% for equipment in equipments %}
                                 <tr>
                                     <td>
-                                        <span class="badge bg-secondary">{{ equipment.project_code }}</span>
-                                    </td>
-                                    <td>{{ equipment.project_name }}</td>
-                                    <td>
                                         <span class="badge bg-info">{{ equipment.equipment_name }}</span>
                                     </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ equipment.equipment_type.type_name if equipment.equipment_type else '타입 없음' }}</span>
+                                    </td>
+                                    <td>{{ equipment.description or '-' }}</td>
                                     <td>{{ equipment.creator.username if equipment.creator else '알 수 없음' }}</td>
                                     <td>{{ equipment.created_at.strftime('%Y-%m-%d %H:%M') if equipment.created_at else '미설정' }}</td>
                                     <td>
@@ -273,42 +265,7 @@
     </div>
 </div>
 
-<!-- 설비 등록 모달 -->
-<div class="modal fade" id="equipmentModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">새 설비 등록</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="modalEquipmentForm">
-                    <div class="mb-3">
-                        <label for="modal_project_name" class="form-label">프로젝트명 <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="modal_project_name" name="project_name" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="modal_equipment_name" class="form-label">설비명 <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="modal_equipment_name" name="equipment_name" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="modal_unit_name" class="form-label">유닛명 <span class="text-danger">*</span></label>
-                        <select class="form-select" id="modal_unit_name" name="unit_name" required>
-                            <option value="">유닛을 선택하세요</option>
-                            {% for unit in units %}
-                            <option value="{{ unit.unit_name }}">{{ unit.unit_name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
-                <button type="button" class="btn btn-primary" onclick="submitModalEquipment()">등록</button>
-            </div>
-        </div>
-    </div>
-</div>
+
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -325,14 +282,14 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const formData = new FormData(this);
             const equipmentData = {
-                project_code: formData.get('project_code'),
-                project_name: formData.get('project_name'),
-                equipment_name: formData.get('equipment_name')
+                equipment_name: formData.get('equipment_name'),
+                type_id: formData.get('type_id'),
+                description: formData.get('description')
             };
             
             // 입력 검증
-            if (!equipmentData.project_code || !equipmentData.project_name || !equipmentData.equipment_name) {
-                alert('프로젝트코드, 프로젝트명, 설비명을 모두 입력해주세요.');
+            if (!equipmentData.equipment_name || !equipmentData.type_id) {
+                alert('설비명과 타입명을 모두 입력해주세요.');
                 return;
             }
             
@@ -396,80 +353,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-
-// 설비 등록 모달 표시
-function showEquipmentModal() {
-    const modal = new bootstrap.Modal(document.getElementById('equipmentModal'));
-    modal.show();
-}
-
-// 모달에서 설비 등록 처리
-function submitModalEquipment() {
-    const form = document.getElementById('modalEquipmentForm');
-    const formData = new FormData(form);
-    const data = {
-        project_code: formData.get('project_code'),
-        project_name: formData.get('project_name'),
-        equipment_name: formData.get('equipment_name')
-    };
-
-    if (!data.project_code || !data.project_name || !data.equipment_name) {
-        alert('모든 필수 항목을 입력해주세요.');
-        return;
-    }
-
-    console.log('Submitting equipment registration:', data);
-
-    fetch('/register_equipment', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => {
-        console.log('Equipment registration response status:', response.status);
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-    })
-    .then(result => {
-        console.log('Equipment registration result:', result);
-        if (result.success) {
-            alert('설비가 성공적으로 등록되었습니다.');
-            
-            // 설비 선택 옵션에 새로운 설비 추가
-            const equipmentSelect = document.getElementById('equipment_id');
-            if (equipmentSelect) {
-                const newOption = document.createElement('option');
-                newOption.value = result.equipment_id;
-                newOption.textContent = `${data.project_code} - ${data.project_name} - ${data.equipment_name}`;
-                newOption.selected = true;
-                equipmentSelect.appendChild(newOption);
-            }
-            
-            // 모달 닫기
-            const modal = bootstrap.Modal.getInstance(document.getElementById('equipmentModal'));
-            if (modal) {
-                modal.hide();
-            }
-            form.reset();
-            
-            // 페이지 새로고침으로 설비 목록 업데이트
-            setTimeout(() => {
-                location.reload();
-            }, 500);
-        } else {
-            alert('설비 등록 중 오류가 발생했습니다: ' + (result.message || '알 수 없는 오류'));
-        }
-    })
-    .catch(error => {
-        console.error('Equipment registration error:', error);
-        alert('설비 등록 중 오류가 발생했습니다: ' + error.message);
-    });
-}
 
 // 설비 삭제 함수
 function deleteEquipment(equipmentId) {
