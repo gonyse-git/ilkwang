@@ -63,6 +63,7 @@ class MaterialMaster(db.Model):
     uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     original_filename = db.Column(db.String(255))  # 원본 파일명 저장
     active = db.Column(db.Boolean, default=True)
+    is_active_set = db.Column(db.Boolean, default=False)  # BOM 비교 분석용 활성 기준정보 여부
     change_type = db.Column(db.String(20))  # 'new', 'updated', 'unchanged', 'deleted'
     old_unit_price = db.Column(db.Float)  # 이전 단가 (변경사항 비교용)
     
