@@ -291,7 +291,9 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {% if diff.level %}
+                                    {% if diff.decimal_level %}
+                                        <span class="badge bg-light text-dark">{{ diff.decimal_level }}</span>
+                                    {% elif diff.level %}
                                         <span class="badge bg-light text-dark">L{{ diff.level }}</span>
                                     {% endif %}
                                 </td>
