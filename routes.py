@@ -254,19 +254,25 @@ def material_master():
     if request.method == 'POST':
         return handle_material_upload()
     
-    # 모든 사용자가 모든 자재기준정보를 볼 수 있음
-    materials = MaterialMaster.query.filter_by(active=True).order_by(MaterialMaster.material_code).all()
+    # 활성화된 기준정보가 있으면 우선 표시, 없으면 최신 활성 데이터 표시
+    active_set_materials = MaterialMaster.query.filter_by(is_active_set=True).order_by(MaterialMaster.material_code).all()
     
-    # 최근 업로드에서 삭제된 항목도 포함 (변경사항 표시용)
-    latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).scalar()
+    if active_set_materials:
+        materials = active_set_materials
+    else:
+        materials = MaterialMaster.query.filter_by(active=True).order_by(MaterialMaster.material_code).all()
     
-    if latest_upload:
-        deleted_materials = MaterialMaster.query.filter_by(
-            upload_date=latest_upload,
-            change_type='deleted',
-            active=False
-        ).all()
-        materials.extend(deleted_materials)
+    # 활성화된 기준정보가 없을 때만 최근 업로드의 삭제된 항목 포함
+    if not active_set_materials:
+        latest_upload = db.session.query(db.func.max(MaterialMaster.upload_date)).scalar()
+        
+        if latest_upload:
+            deleted_materials = MaterialMaster.query.filter_by(
+                upload_date=latest_upload,
+                change_type='deleted',
+                active=False
+            ).all()
+            materials.extend(deleted_materials)
     
     # 파일 업로드 로그 조회 - 초 단위로 그룹핑하여 파일별로 표시
     from sqlalchemy import func, distinct, text
