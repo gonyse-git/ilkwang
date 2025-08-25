@@ -35,16 +35,24 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """로그인 페이지 - 개발용: 바로 대시보드로 리다이렉트"""
-    # 개발용: GET 요청도 바로 자동 로그인 후 대시보드로 이동
-    app.logger.info("[LOGIN] 개발용 - 로그인 페이지 접근 시 바로 대시보드로 리다이렉트")
-    session.clear()
-    session.permanent = True
-    session['user_id'] = '1'  # admin 사용자 ID  
-    session['username'] = 'admin'
-    session['authenticated'] = True
-    session.modified = True
-    return redirect(url_for('dashboard'))
+    """정식 로그인 페이지"""
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        # 사용자 인증
+        user = User.query.filter_by(username=username).first()
+        
+        if user and user.check_password(password) and user.active:
+            # 세션 기반 로그인 처리
+            session_login(user)
+            app.logger.info(f"[LOGIN] Successful login for user: {username}")
+            return redirect(url_for('dashboard'))
+        else:
+            app.logger.warning(f"[LOGIN] Failed login attempt for user: {username}")
+            flash('로그인 정보가 올바르지 않습니다.', 'danger')
+    
+    return render_template('login.html')
 
 
 
