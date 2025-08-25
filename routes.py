@@ -5,7 +5,7 @@ from flask import render_template, request, redirect, url_for, flash, jsonify, s
 from werkzeug.utils import secure_filename
 from app import app, db
 from models import User, MaterialMaster, Unit, BOMUpload, BOMItem, BOMAnalysis, BOMDifference, Equipment, EquipmentType
-from auth_helpers import session_login_required, get_current_user, is_authenticated, session_login, session_logout
+from auth_helpers import session_login_required, get_current_user, is_authenticated, session_login, session_logout, admin_required
 from flask import jsonify
 from utils.excel_handler import ExcelHandler
 from utils.bom_parser import BOMParser
@@ -1415,6 +1415,125 @@ def delete_equipment(equipment_id):
             'success': False,
             'message': '설비 삭제 중 오류가 발생했습니다.'
         }), 500
+
+@app.route('/manage_users', methods=['GET', 'POST'])
+@admin_required
+def manage_users():
+    """사용자 관리 페이지 - Admin 전용"""
+    current_user = get_current_user()
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add_user':
+            # 새 사용자 추가
+            username = request.form.get('username')
+            name = request.form.get('name', username)  # 이름이 없으면 username 사용
+            password = request.form.get('password')
+            role = request.form.get('role', 'user')
+            email = request.form.get('email', '')
+            department = request.form.get('department', '')
+            
+            # 입력 검증
+            if not username or not password:
+                flash('사용자명과 비밀번호는 필수입니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            # 중복 검사
+            if User.query.filter_by(username=username).first():
+                flash('이미 존재하는 사용자명입니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            try:
+                # 새 사용자 생성
+                new_user = User(
+                    username=username,
+                    name=name,
+                    email=email,
+                    department=department,
+                    role=role,
+                    active=True
+                )
+                new_user.set_password(password)
+                
+                db.session.add(new_user)
+                db.session.commit()
+                
+                app.logger.info(f"[MANAGE_USERS] User {current_user.username} added new user: {username} with role: {role}")
+                flash(f'사용자 "{username}"이 성공적으로 추가되었습니다.', 'success')
+                
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"[MANAGE_USERS] Error adding user {username}: {str(e)}")
+                flash('사용자 추가 중 오류가 발생했습니다.', 'danger')
+        
+        elif action == 'delete_user':
+            user_id = request.form.get('user_id')
+            
+            if not user_id:
+                flash('사용자 ID가 필요합니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            # 자기 자신 삭제 방지
+            if str(current_user.id) == str(user_id):
+                flash('자기 자신은 삭제할 수 없습니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            try:
+                user_to_delete = User.query.get_or_404(user_id)
+                username = user_to_delete.username
+                
+                db.session.delete(user_to_delete)
+                db.session.commit()
+                
+                app.logger.info(f"[MANAGE_USERS] User {current_user.username} deleted user: {username}")
+                flash(f'사용자 "{username}"이 성공적으로 삭제되었습니다.', 'success')
+                
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"[MANAGE_USERS] Error deleting user {user_id}: {str(e)}")
+                flash('사용자 삭제 중 오류가 발생했습니다.', 'danger')
+        
+        elif action == 'toggle_role':
+            user_id = request.form.get('user_id')
+            
+            if not user_id:
+                flash('사용자 ID가 필요합니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            try:
+                user_to_modify = User.query.get_or_404(user_id)
+                old_role = user_to_modify.role
+                
+                # 역할 변경
+                if user_to_modify.role == 'admin':
+                    user_to_modify.role = 'user'
+                else:
+                    user_to_modify.role = 'admin'
+                
+                db.session.commit()
+                
+                app.logger.info(f"[MANAGE_USERS] User {current_user.username} changed role of {user_to_modify.username} from {old_role} to {user_to_modify.role}")
+                flash(f'사용자 "{user_to_modify.username}"의 역할이 {old_role}에서 {user_to_modify.role}로 변경되었습니다.', 'success')
+                
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"[MANAGE_USERS] Error changing role for user {user_id}: {str(e)}")
+                flash('역할 변경 중 오류가 발생했습니다.', 'danger')
+        
+        return redirect(url_for('manage_users'))
+    
+    # GET 요청 - 사용자 목록 표시
+    try:
+        all_users = User.query.order_by(User.created_at.desc()).all()
+        return render_template('manage_users.html', 
+                             users=all_users,
+                             current_user=current_user)
+    except Exception as e:
+        app.logger.error(f"[MANAGE_USERS] Error loading users: {str(e)}")
+        flash('사용자 목록을 불러오는 중 오류가 발생했습니다.', 'danger')
+        return redirect(url_for('dashboard'))
+
 
 @app.route('/favicon.ico')
 def favicon():

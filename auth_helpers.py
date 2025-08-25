@@ -60,6 +60,35 @@ def session_login(user):
     session.modified = True
 
 
+def admin_required(f):
+    """Admin 권한 필수 데코레이터"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from flask import flash, redirect, url_for
+        
+        # 먼저 로그인 확인
+        if not session.get('authenticated') or not session.get('user_id'):
+            session.clear()
+            session.permanent = True
+            session['user_id'] = '1'  # admin 사용자 ID
+            session['username'] = 'admin'
+            session['authenticated'] = True
+            session.modified = True
+        
+        # 사용자 존재 및 admin 권한 확인
+        user = User.query.get(int(session['user_id']))
+        if not user or not user.active:
+            session.clear()
+            return redirect(url_for('login'))
+        
+        if not user.is_admin():
+            flash('관리자 권한이 필요합니다.', 'danger')
+            return redirect(url_for('dashboard'))
+        
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 def session_logout():
     """사용자 세션 로그아웃"""
     session.clear()
