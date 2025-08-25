@@ -52,7 +52,9 @@ def login():
             app.logger.warning(f"[LOGIN] Failed login attempt for user: {username}")
             flash('로그인 정보가 올바르지 않습니다.', 'danger')
     
-    return render_template('login.html')
+    return render_template('login.html', 
+                         current_user=None,
+                         is_authenticated=False)
 
 
 
@@ -92,7 +94,8 @@ def dashboard():
                              total_analyses=total_analyses,
                              total_equipments=total_equipments,
                              recent_analyses=recent_analyses,
-                             current_user=user)
+                             current_user=user,
+                             is_authenticated=True)
     except Exception as e:
         app.logger.error(f"Error in dashboard route: {str(e)}")
         return f"Dashboard Error: {str(e)}", 500
@@ -1528,7 +1531,8 @@ def manage_users():
         all_users = User.query.order_by(User.created_at.desc()).all()
         return render_template('manage_users.html', 
                              users=all_users,
-                             current_user=current_user)
+                             current_user=current_user,
+                             is_authenticated=True)
     except Exception as e:
         app.logger.error(f"[MANAGE_USERS] Error loading users: {str(e)}")
         flash('사용자 목록을 불러오는 중 오류가 발생했습니다.', 'danger')

@@ -55,12 +55,14 @@
                 
                 <ul class="navbar-nav">
                     {% if is_authenticated %}
-                    <!-- 사용자관리 버튼 (비활성화) -->
+                    <!-- 사용자관리 버튼 (Admin만 표시) -->
+                    {% if current_user and current_user.is_admin() %}
                     <li class="nav-item">
-                        <a class="nav-link disabled" href="#" title="사용자관리 (개발 중)">
+                        <a class="nav-link" href="{{ url_for('manage_users') }}" title="사용자 관리">
                             <i data-feather="users" class="me-1"></i>
                         </a>
                     </li>
+                    {% endif %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
                             <i data-feather="user" class="me-1"></i>{{ current_user.username }}

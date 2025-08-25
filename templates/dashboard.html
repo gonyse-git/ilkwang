@@ -223,6 +223,16 @@
                         BOM 파일 업로드 및 설비 등록
                     </div>
                 </a>
+                
+                {% if current_user and current_user.is_admin() %}
+                <a href="/manage_users" class="menu-card">
+                    <div class="menu-icon">👥</div>
+                    <div class="menu-title">사용자 관리</div>
+                    <div class="menu-description">
+                        사용자 계정 및 권한 관리
+                    </div>
+                </a>
+                {% endif %}
             </div>
         </div>
     </div>
