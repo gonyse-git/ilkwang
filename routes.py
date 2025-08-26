@@ -1483,11 +1483,37 @@ def manage_users():
                 user_to_delete = User.query.get_or_404(user_id)
                 username = user_to_delete.username
                 
+                # 삭제할 사용자가 생성한 데이터들을 admin에게 이전
+                admin_user = User.query.filter_by(username='admin').first()
+                if not admin_user:
+                    flash('관리자 계정을 찾을 수 없어 사용자를 삭제할 수 없습니다.', 'danger')
+                    return redirect(url_for('manage_users'))
+                
+                # 1. 설비 데이터 이전
+                equipment_count = Equipment.query.filter_by(created_by=user_to_delete.id).update({'created_by': admin_user.id})
+                
+                # 2. BOM 업로드 데이터 이전
+                bom_upload_count = BOMUpload.query.filter_by(uploaded_by=user_to_delete.id).update({'uploaded_by': admin_user.id})
+                
+                # 3. 자재기준정보 데이터 이전
+                material_count = MaterialMaster.query.filter_by(uploaded_by=user_to_delete.id).update({'uploaded_by': admin_user.id})
+                
+                # 4. 삭제된 자재 데이터 이전
+                deleted_material_count = DeletedMaterial.query.filter_by(uploaded_by=user_to_delete.id).update({'uploaded_by': admin_user.id})
+                
+                # 5. 분석 결과 이전
+                analysis_count = BOMAnalysis.query.filter_by(analyzed_by=user_to_delete.id).update({'analyzed_by': admin_user.id})
+                
+                # 6. 단위 데이터 이전
+                unit_count = Unit.query.filter_by(created_by=user_to_delete.id).update({'created_by': admin_user.id})
+                
+                # 이제 사용자 삭제
                 db.session.delete(user_to_delete)
                 db.session.commit()
                 
                 app.logger.info(f"[MANAGE_USERS] User {current_user.username} deleted user: {username}")
-                flash(f'사용자 "{username}"이 성공적으로 삭제되었습니다.', 'success')
+                app.logger.info(f"[MANAGE_USERS] Transferred data - Equipment: {equipment_count}, BOM: {bom_upload_count}, Materials: {material_count}, Analysis: {analysis_count}, Units: {unit_count}")
+                flash(f'사용자 "{username}"이 성공적으로 삭제되었습니다. 관련 데이터는 admin에게 이전되었습니다.', 'success')
                 
             except Exception as e:
                 db.session.rollback()
