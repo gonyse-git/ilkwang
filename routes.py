@@ -1119,10 +1119,10 @@ def download_analysis_excel(analysis_id):
         try:
             if analysis.old_bom and analysis.old_bom.equipment:
                 eq = analysis.old_bom.equipment
-                equipment_info = f"{eq.equipment_name} - {eq.project_name}"
+                equipment_info = f"{eq.equipment_name} - {eq.type_name}"
             elif analysis.new_bom and analysis.new_bom.equipment:
                 eq = analysis.new_bom.equipment
-                equipment_info = f"{eq.equipment_name} - {eq.project_name}"
+                equipment_info = f"{eq.equipment_name} - {eq.type_name}"
         except AttributeError:
             equipment_info = '설비 정보 없음'
         
@@ -1395,7 +1395,7 @@ def delete_equipment(equipment_id):
         db.session.delete(equipment)
         db.session.commit()
         
-        app.logger.info(f"User {get_current_user().id} deleted equipment: {equipment.project_name} - {equipment.equipment_name} - {equipment.unit_name}")
+        app.logger.info(f"User {get_current_user().id} deleted equipment: {equipment.equipment_name} - {equipment.type_name} - {equipment.description}")
         
         return jsonify({
             'success': True,
