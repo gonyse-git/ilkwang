@@ -1,6 +1,14 @@
 # 일광대시보드 (Ilgwang Dashboard)
 
-## Recent Changes (2025-08-21)
+## Recent Changes (2025-08-26)
+- ✅ **LEVEL SYSTEM ROLLBACK**: Successfully reverted BOM level numbering from decimal format (1, 1.1, 1.1.1) back to integer format (0, 1, 2, 3, 4) for improved usability
+- ✅ Removed decimal_level columns from BOMItem and BOMDifference models
+- ✅ Updated BOMParser to use simple integer level parsing (parse_level_from_excel)
+- ✅ Removed decimal conversion functions (convert_level_to_decimal, convert_decimal_to_level)
+- ✅ Updated CostCalculator to process only integer levels in comparison results
+- ✅ Modified compare.html template to display integer level format with level badges
+- ✅ Updated all BOM upload and analysis saving functions to use integer levels only
+- ✅ Database migration completed: ALTER TABLE commands executed to drop decimal_level columns
 - ✅ **EQUIPMENT REGISTRATION SYSTEM OVERHAUL**: Completely restructured equipment system from project_code/project_name/equipment_name to equipment_name/type_name/description format
 - ✅ Removed old project_code and project_name columns from equipment table
 - ✅ Added EquipmentType model with sample types (타입1, 타입2, 타입3)
@@ -9,14 +17,6 @@
 - ✅ Modified register_equipment route to handle new field structure
 - ✅ Fixed JavaScript errors and removed deprecated modal functionality
 - ✅ Updated all equipment-related routes to include equipment_types data
-- ✅ **LEVEL SYSTEM OVERHAUL**: Converted BOM level numbering from integer format (0,1,2,3,4) to decimal format (1, 1.1, 1.1.1, 1.1.1.1, 1.1.1.1.1)
-- ✅ Added decimal_level column to BOMItem and BOMDifference models
-- ✅ Updated existing BOM data (268 items) to new decimal level format
-- ✅ Enhanced BOMParser.convert_level_to_decimal() function for automatic level conversion
-- ✅ Updated CostCalculator to include decimal_level in comparison results
-- ✅ Modified compare.html template to display new decimal level format
-- ✅ Updated all analysis saving functions to include decimal_level field
-- ✅ Maintained backward compatibility with integer level for internal processing
 
 ## Previous Changes (2025-08-07)
 - ✅ Fixed favicon.ico 500 error with proper routing

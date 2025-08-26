@@ -503,7 +503,6 @@ def handle_bom_upload():
                 bom_item = BOMItem()
                 bom_item.upload_id = bom_upload.id
                 bom_item.level = item_data['level']
-                bom_item.decimal_level = item_data.get('decimal_level', '1')  # 새 소수점 형식 레벨
                 bom_item.parent_code = item_data.get('parent_code')
                 bom_item.material_code = item_data['material_code']
                 bom_item.material_name = item_data.get('material_name')
@@ -649,7 +648,6 @@ def compare():
                     difference.material_name = diff_data.get('material_name', '')
                     difference.change_type = diff_data.get('change_type', '')
                     difference.level = diff_data.get('level', 0)
-                    difference.decimal_level = diff_data.get('decimal_level', '')
                     difference.old_quantity = diff_data.get('old_quantity', 0)
                     difference.old_unit_price = diff_data.get('old_unit_price', 0)
                     difference.old_total_cost = diff_data.get('old_total_cost', 0)
@@ -711,7 +709,6 @@ def save_analysis():
                 difference.material_name = diff_data.get('material_name')
                 difference.change_type = diff_data['change_type']
                 difference.level = diff_data.get('level')
-                difference.decimal_level = diff_data.get('decimal_level', '')
                 difference.old_quantity = diff_data.get('old_quantity')
                 difference.old_unit_price = diff_data.get('old_unit_price')
                 difference.old_total_cost = diff_data.get('old_total_cost')

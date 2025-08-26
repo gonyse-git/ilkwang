@@ -4,50 +4,18 @@ import re
 class BOMParser:
     """BOM 파일 파싱 유틸리티"""
     
-    def convert_level_to_decimal(self, level):
-        """정수형 레벨을 소수점 형식으로 변환
-        0 -> '1'
-        1 -> '1.1'
-        2 -> '1.1.1'
-        3 -> '1.1.1.1'
-        4 -> '1.1.1.1.1'
-        """
-        if level == 0:
-            return '1'
-        else:
-            return '1' + '.1' * level
-    
-    def convert_decimal_to_level(self, decimal_level):
-        """소수점 형식 레벨을 정수형으로 변환 (내부 처리용)
-        '1' -> 0
-        '1.1' -> 1
-        '1.1.1' -> 2
-        '1.1.1.1' -> 3
-        '1.1.1.1.1' -> 4
-        """
-        decimal_str = str(decimal_level).strip()
-        if decimal_str == '1':
-            return 0
-        else:
-            # '1.1.1.1' -> 점의 개수가 레벨
-            return decimal_str.count('.')
-    
-    def parse_decimal_level_from_excel(self, level_value):
-        """Excel에서 읽어온 레벨값을 처리 (정수형이나 소수점 형식 모두 지원)"""
+    def parse_level_from_excel(self, level_value):
+        """Excel에서 읽어온 레벨값을 정수형으로 파싱 (0=최상위, 1,2,3... 하위레벨)"""
         if pd.isna(level_value):
             return 0
         
         level_str = str(level_value).strip()
         
-        # 소수점 형식인지 확인 (1, 1.1, 1.1.1 등)
-        if '.' in level_str and level_str.startswith('1'):
-            return self.convert_decimal_to_level(level_str)
-        else:
+        try:
             # 정수형으로 처리
-            try:
-                return int(float(level_str))
-            except:
-                return 0
+            return int(float(level_str))
+        except:
+            return 0
     
     def parse_bom_file(self, file_path):
         """BOM 엑셀 파일을 파싱하여 계층구조 데이터 반환"""
@@ -100,9 +68,8 @@ class BOMParser:
                 else:
                     df['level'] = 1
             
-            # 레벨 컬럼을 새로운 소수점 형식으로 처리
-            df['original_level'] = df['level'].copy()  # 원본 레벨 보존
-            df['level'] = df['level'].apply(self.parse_decimal_level_from_excel)
+            # 레벨 컬럼을 정수형으로 처리
+            df['level'] = df['level'].apply(self.parse_level_from_excel)
             df['quantity'] = pd.to_numeric(df['quantity'], errors='coerce').fillna(0)
             
             # 계층구조 분석
@@ -122,12 +89,8 @@ class BOMParser:
                 if parent_stack and level > 0:
                     parent_code = parent_stack[-1]['material_code']
                 
-                # 소수점 형식으로 레벨 변환하여 저장
-                decimal_level = self.convert_level_to_decimal(level)
-                
                 item_data = {
-                    'level': level,  # 내부 처리용 정수 레벨
-                    'decimal_level': decimal_level,  # 표시용 소수점 레벨
+                    'level': level,  # 정수 레벨 (0=최상위, 1,2,3... 하위레벨)
                     'material_code': material_code,
                     'material_name': str(row.get('material_name', '')).strip(),
                     'quantity': float(row['quantity']),

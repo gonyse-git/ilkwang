@@ -239,7 +239,6 @@ class CostCalculator:
                         'material_name': new_item.material_name,
                         'change_type': '_'.join(change_type),
                         'level': new_item.level,
-                        'decimal_level': new_item.decimal_level,
                         'parent_code': new_item.parent_code,
                         'old_quantity': old_item['quantity'],
                         'old_unit_price': old_item['unit_price'],
@@ -259,7 +258,6 @@ class CostCalculator:
                         'material_name': new_item.material_name,
                         'change_type': 'unchanged',
                         'level': new_item.level,
-                        'decimal_level': new_item.decimal_level,
                         'parent_code': new_item.parent_code,
                         'old_quantity': old_item['quantity'],
                         'old_unit_price': old_item['unit_price'],
@@ -291,7 +289,6 @@ class CostCalculator:
                     'material_name': new_item.material_name,
                     'change_type': 'added',
                     'level': new_item.level,
-                    'decimal_level': new_item.decimal_level,
                     'parent_code': new_item.parent_code,
                     'old_quantity': 0,
                     'old_unit_price': 0,
@@ -318,7 +315,6 @@ class CostCalculator:
                     'material_name': old_item['material_name'],
                     'change_type': 'deleted',
                     'level': 999,  # 삭제된 항목은 최하위로 처리
-                    'decimal_level': '삭제됨',  # 삭제된 항목 표시
                     'parent_code': None,
                     'old_quantity': old_item['quantity'],
                     'old_unit_price': old_item['unit_price'],
