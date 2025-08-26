@@ -98,65 +98,49 @@ def dashboard():
 
 @app.route('/signup', methods=['GET', 'POST'])
 def signup():
-    """회원가입 페이지"""
-    if session.get('authenticated') and session.get('user_id'):
-        return redirect(url_for('dashboard'))
-    
+    """회원가입 페이지 - 누구나 접근 가능"""
     if request.method == 'POST':
         username = request.form.get('username')
-        email = request.form.get('email')
+        name = request.form.get('name', username)
         password = request.form.get('password')
-        confirm_password = request.form.get('confirm_password')
+        email = request.form.get('email', '')
+        department = request.form.get('department', '')
         
-        # 유효성 검증
-        if not all([username, email, password, confirm_password]):
-            flash('모든 필드를 입력해주세요.', 'error')
-            return render_template('register.html')
-        
-        if password != confirm_password:
-            flash('비밀번호가 일치하지 않습니다.', 'error')
-            return render_template('register.html')
+        # 입력 검증
+        if not username or not password:
+            flash('사용자명과 비밀번호는 필수입니다.', 'danger')
+            return redirect(url_for('signup'))
         
         # 중복 검사
         if User.query.filter_by(username=username).first():
-            flash('이미 존재하는 사용자명입니다.', 'error')
-            return render_template('register.html')
+            flash('이미 존재하는 사용자명입니다.', 'danger')
+            return redirect(url_for('signup'))
         
-        if User.query.filter_by(email=email).first():
-            flash('이미 존재하는 이메일입니다.', 'error')
-            return render_template('register.html')
-        
-        # 새 사용자 생성
         try:
-            user = User()
-            user.username = username
-            user.name = username  # 이름 필드 설정
-            user.email = email
-            user.set_password(password)
-            user.active = True  # active 필드 설정
+            # 새 사용자 생성 (역할은 user로 고정)
+            new_user = User(
+                username=username,
+                name=name,
+                email=email,
+                department=department,
+                role='user',  # 일반사용자로 고정
+                active=True
+            )
+            new_user.set_password(password)
             
-            # 첫 번째 사용자는 관리자로 설정
-            if User.query.count() == 0:
-                user.role = 'admin'
-            else:
-                user.role = 'user'
-            
-            app.logger.info(f"[REG] Creating user: {username}, email: {email}, role: {user.role}")
-            
-            db.session.add(user)
+            db.session.add(new_user)
             db.session.commit()
             
-            app.logger.info(f"[REG] User created successfully: {username}")
+            app.logger.info(f"[SIGNUP] New user registered: {username}")
+            flash(f'회원가입이 완료되었습니다! "{username}" 계정으로 로그인해주세요.', 'success')
+            return redirect(url_for('login'))
+            
         except Exception as e:
-            app.logger.error(f"[REG] User creation failed: {str(e)}")
             db.session.rollback()
-            flash('회원가입 처리 중 오류가 발생했습니다.', 'error')
-            return render_template('register.html')
-        
-        flash('회원가입이 완료되었습니다. 로그인해주세요.', 'success')
-        return redirect(url_for('login'))
+            app.logger.error(f"[SIGNUP] Error registering user {username}: {str(e)}")
+            flash('회원가입 중 오류가 발생했습니다.', 'danger')
     
-    return render_template('register.html')
+    return render_template('signup.html')
 
 @app.route('/logout')
 def logout():
@@ -1553,6 +1537,49 @@ def manage_users():
         app.logger.error(f"[MANAGE_USERS] Error loading users: {str(e)}")
         flash('사용자 목록을 불러오는 중 오류가 발생했습니다.', 'danger')
         return redirect(url_for('dashboard'))
+
+
+@app.route('/change_password', methods=['GET', 'POST'])
+@session_login_required
+def change_password():
+    """비밀번호 변경 - 로그인한 사용자만 가능"""
+    current_user = get_current_user()
+    
+    if request.method == 'POST':
+        current_password = request.form.get('current_password')
+        new_password = request.form.get('new_password')
+        confirm_password = request.form.get('confirm_password')
+        
+        # 입력 검증
+        if not current_password or not new_password or not confirm_password:
+            flash('모든 필드를 입력해주세요.', 'danger')
+            return redirect(url_for('change_password'))
+        
+        # 현재 비밀번호 확인
+        if not current_user.check_password(current_password):
+            flash('현재 비밀번호가 올바르지 않습니다.', 'danger')
+            return redirect(url_for('change_password'))
+        
+        # 새 비밀번호 확인
+        if new_password != confirm_password:
+            flash('새 비밀번호와 확인 비밀번호가 일치하지 않습니다.', 'danger')
+            return redirect(url_for('change_password'))
+        
+        try:
+            # 비밀번호 변경
+            current_user.set_password(new_password)
+            db.session.commit()
+            
+            app.logger.info(f"[PASSWORD_CHANGE] User {current_user.username} changed password")
+            flash('비밀번호가 성공적으로 변경되었습니다.', 'success')
+            return redirect(url_for('dashboard'))
+            
+        except Exception as e:
+            db.session.rollback()
+            app.logger.error(f"[PASSWORD_CHANGE] Error changing password for user {current_user.username}: {str(e)}")
+            flash('비밀번호 변경 중 오류가 발생했습니다.', 'danger')
+    
+    return render_template('change_password.html', current_user=current_user)
 
 
 @app.route('/favicon.ico')
