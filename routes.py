@@ -1498,8 +1498,7 @@ def manage_users():
                 # 3. 자재기준정보 데이터 이전
                 material_count = MaterialMaster.query.filter_by(uploaded_by=user_to_delete.id).update({'uploaded_by': admin_user.id})
                 
-                # 4. 삭제된 자재 데이터 이전
-                deleted_material_count = DeletedMaterial.query.filter_by(uploaded_by=user_to_delete.id).update({'uploaded_by': admin_user.id})
+                # 4. 삭제된 자재 데이터는 MaterialMaster에서 처리됨 (별도 테이블 없음)
                 
                 # 5. 분석 결과 이전
                 analysis_count = BOMAnalysis.query.filter_by(analyzed_by=user_to_delete.id).update({'analyzed_by': admin_user.id})
