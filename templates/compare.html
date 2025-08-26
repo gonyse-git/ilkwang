@@ -833,7 +833,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
-            fetch('/register_equipment', {
+            fetch('{{ url_for("register_equipment") }}', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -858,7 +858,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // BOM 업로드 폼 처리
-    const bomUploadForm = document.querySelector('form[action="/bom_upload"]');
+    const bomUploadForm = document.getElementById('bomUploadForm');
     if (bomUploadForm) {
         bomUploadForm.addEventListener('submit', function(e) {
             console.log('BOM upload form submitted');

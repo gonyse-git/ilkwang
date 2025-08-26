@@ -39,7 +39,7 @@
                     자재코드, 자재명, 단가 등의 기준정보가 포함된 엑셀 파일을 업로드하세요.
                 </p>
                 
-                <form action="/material_upload" method="POST" enctype="multipart/form-data" id="materialUploadForm">
+                <form action="{{ url_for('material_upload') }}" method="POST" enctype="multipart/form-data" id="materialUploadForm">
                     
                     <div class="mb-3">
                         <label for="materialFile" class="form-label">파일 선택</label>
@@ -90,7 +90,7 @@
                     계층구조가 포함된 BOM 엑셀 파일을 업로드하세요.
                 </p>
                 
-                <form action="/bom_upload" method="POST" enctype="multipart/form-data" id="bomUploadForm">
+                <form action="{{ url_for('bom_upload') }}" method="POST" enctype="multipart/form-data" id="bomUploadForm">
                     
                     <div class="mb-3">
                         <label for="bomFile" class="form-label">파일 선택</label>
