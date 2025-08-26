@@ -346,9 +346,29 @@ def handle_material_upload():
     
     if file and allowed_file(file.filename):
         try:
+            # 파일 기본 검증
+            if file.content_length and file.content_length > 16 * 1024 * 1024:  # 16MB 제한
+                flash('파일 크기가 너무 큽니다. 16MB 이하의 파일을 업로드해주세요.', 'error')
+                return redirect(url_for('material_master'))
+            
             # 엑셀 파일 처리
             excel_handler = ExcelHandler()
             material_data = excel_handler.process_material_master(file)
+            
+            # 추가 컬럼 검증 - 자재기준정보 필수 항목 확인
+            if not material_data:
+                flash('파일에 유효한 데이터가 없습니다. 파일 내용을 확인해주세요.', 'error')
+                return redirect(url_for('material_master'))
+                
+            # 필수 데이터 검증 (품번, 품명은 최소한 있어야 함)
+            missing_data_count = 0
+            for row in material_data:
+                if not row.get('material_code') or not row.get('material_name'):
+                    missing_data_count += 1
+            
+            if missing_data_count > 0:
+                flash(f'파일에 품번 또는 품명이 누락된 행이 {missing_data_count}개 있습니다. 데이터를 확인해주세요.', 'error')
+                return redirect(url_for('material_master'))
             
             # 기존 활성 데이터 조회
             existing_materials = {m.material_code: m for m in 
@@ -422,9 +442,24 @@ def handle_material_upload():
             else:
                 flash(f'자재기준정보 {len(material_data)}건이 업로드되었습니다.', 'success')
             
+        except ValueError as ve:
+            # 컬럼 누락 등 데이터 검증 오류
+            db.session.rollback()
+            flash(f'파일 형식 오류: {str(ve)}', 'error')
+            return redirect(url_for('material_master'))
+        except pd.errors.EmptyDataError:
+            db.session.rollback()
+            flash('파일이 비어있거나 읽을 수 없습니다. 올바른 Excel 파일인지 확인해주세요.', 'error')
+            return redirect(url_for('material_master'))
+        except pd.errors.ParserError:
+            db.session.rollback()
+            flash('파일을 분석할 수 없습니다. 파일이 손상되었거나 형식이 올바르지 않습니다.', 'error')
+            return redirect(url_for('material_master'))
         except Exception as e:
             db.session.rollback()
-            flash(f'파일 처리 중 오류가 발생했습니다: {str(e)}', 'error')
+            flash('파일 처리 중 예상치 못한 오류가 발생했습니다. 파일 형식을 확인해주세요.', 'error')
+            app.logger.error(f'Material upload error: {str(e)}')
+            return redirect(url_for('material_master'))
     else:
         flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
     
@@ -457,6 +492,10 @@ def handle_bom_upload():
     
     if file and allowed_file(file.filename):
         try:
+            # 파일 기본 검증
+            if file.content_length and file.content_length > 16 * 1024 * 1024:  # 16MB 제한
+                flash('파일 크기가 너무 큽니다. 16MB 이하의 파일을 업로드해주세요.', 'error')
+                return redirect(url_for('register'))
             # 파일 저장
             filename = secure_filename(file.filename or '')
             file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
@@ -476,6 +515,21 @@ def handle_bom_upload():
             bom_parser = BOMParser()
             bom_items = bom_parser.parse_bom_file(file_path)
             
+            # BOM 데이터 검증
+            if not bom_items:
+                flash('파일에 유효한 BOM 데이터가 없습니다. 파일 내용을 확인해주세요.', 'error')
+                return redirect(url_for('register'))
+                
+            # 필수 데이터 검증 (품번, 수량은 필수)
+            missing_data_count = 0
+            for item in bom_items:
+                if not item.get('material_code') or not item.get('quantity'):
+                    missing_data_count += 1
+            
+            if missing_data_count > 0:
+                flash(f'파일에 품번 또는 수량이 누락된 행이 {missing_data_count}개 있습니다. 데이터를 확인해주세요.', 'error')
+                return redirect(url_for('register'))
+            
             # BOM 항목들 저장
             for item_data in bom_items:
                 bom_item = BOMItem()
@@ -493,9 +547,28 @@ def handle_bom_upload():
             db.session.commit()
             flash(f'BOM 파일이 업로드되었습니다. ({len(bom_items)}개 항목)', 'success')
             
+        except ValueError as ve:
+            # 컬럼 누락 등 데이터 검증 오류
+            db.session.rollback()
+            flash(f'파일 형식 오류: {str(ve)}', 'error')
+            return redirect(url_for('register'))
+        except pd.errors.EmptyDataError:
+            db.session.rollback()
+            flash('파일이 비어있거나 읽을 수 없습니다. 올바른 Excel 파일인지 확인해주세요.', 'error')
+            return redirect(url_for('register'))
+        except pd.errors.ParserError:
+            db.session.rollback()
+            flash('파일을 분석할 수 없습니다. 파일이 손상되었거나 형식이 올바르지 않습니다.', 'error')
+            return redirect(url_for('register'))
+        except FileNotFoundError:
+            db.session.rollback()
+            flash('파일을 찾을 수 없습니다. 다시 시도해주세요.', 'error')
+            return redirect(url_for('register'))
         except Exception as e:
             db.session.rollback()
-            flash(f'파일 처리 중 오류가 발생했습니다: {str(e)}', 'error')
+            flash('파일 처리 중 예상치 못한 오류가 발생했습니다. 파일 형식을 확인해주세요.', 'error')
+            app.logger.error(f'BOM upload error: {str(e)}')
+            return redirect(url_for('register'))
     else:
         flash('허용되지 않는 파일 형식입니다. Excel 파일(.xlsx, .xls)만 업로드 가능합니다.', 'error')
     
@@ -571,8 +644,16 @@ def compare():
         try:
             cost_calculator = CostCalculator()
             comparison_result = cost_calculator.compare_boms(old_bom, new_bom)
+        except ValueError as ve:
+            # 데이터 검증 오류
+            flash(f'BOM 비교 중 데이터 오류: {str(ve)}', 'error')
+            return redirect(url_for('compare'))
+        except FileNotFoundError:
+            flash('BOM 파일을 찾을 수 없습니다. 파일이 삭제되었거나 이동되었을 수 있습니다.', 'error')
+            return redirect(url_for('compare'))
         except Exception as e:
-            flash(f'BOM 비교 중 오류가 발생했습니다: {str(e)}', 'error')
+            flash('BOM 비교 중 예상치 못한 오류가 발생했습니다. 파일 형식을 확인해주세요.', 'error')
+            app.logger.error(f'BOM comparison error: {str(e)}')
             return redirect(url_for('compare'))
         
         # 분석 결과가 오류인 경우만 처리
