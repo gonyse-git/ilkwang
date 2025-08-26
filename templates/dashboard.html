@@ -184,8 +184,15 @@
                 <p><strong>사용자명:</strong> {{ current_user.name if current_user else '로딩 중...' }} ({{ current_user.username if current_user else '' }})</p>
                 <p><strong>부서:</strong> {{ current_user.department or '미설정' if current_user else '로딩 중...' }}</p>
                 <p><strong>이메일:</strong> {{ current_user.email or '미설정' if current_user else '로딩 중...' }}</p>
-                <p><strong>업로드 권한:</strong> {{ '허용' if current_user and current_user.upload_permission == 'allowed' else '차단' }}</p>
-                <p><strong>조회 권한:</strong> {{ '허용' if current_user and current_user.view_permission == 'allowed' else '차단' }}</p>
+                
+                <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e0e0e0;">
+                    <h6 style="margin-bottom: 10px; color: #495057;">권한 현황</h6>
+                    <p><strong>BOM 파일 업로드/등록:</strong> <span style="color: #28a745;">허용</span></p>
+                    <p><strong>데이터 조회:</strong> <span style="color: #28a745;">허용</span></p>
+                    <p><strong>데이터 삭제:</strong> {{ '<span style="color: #28a745;">허용</span>' if current_user and current_user.role == 'admin' else '<span style="color: #dc3545;">제한</span>' | safe }}</p>
+                    <p><strong>기준정보 수정:</strong> {{ '<span style="color: #28a745;">허용</span>' if current_user and current_user.role == 'admin' else '<span style="color: #dc3545;">제한</span>' | safe }}</p>
+                    <p><strong>사용자 관리:</strong> {{ '<span style="color: #28a745;">허용</span>' if current_user and current_user.role == 'admin' else '<span style="color: #dc3545;">제한</span>' | safe }}</p>
+                </div>
                 
                 <a href="/logout" class="logout-btn">로그아웃</a>
             </div>
