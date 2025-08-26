@@ -1,6 +1,18 @@
 # 일광대시보드 (Ilgwang Dashboard)
 
 ## Recent Changes (2025-08-26)
+- ✅ **PHASE 2 STABILITY IMPROVEMENTS**: Completed application stability enhancements through bug fixes and error handling improvements
+- ✅ **URL ROUTING CONSISTENCY**: Fixed "Invalid href with repeated forward-slashes" console errors by standardizing all template links to use url_for() functions
+- ✅ Unified user management routes from mixed 'user_management'/'manage_users' usage to consistent 'manage_users' throughout all templates
+- ✅ Updated templates: dashboard.html, base.html, new_login.html, basic_login.html, ultra_simple_login.html with proper URL generation
+- ✅ **COMPREHENSIVE FILE UPLOAD ERROR HANDLING**: Enhanced all file upload routes with robust try-catch blocks and validation
+- ✅ Added file size validation (16MB limit) to prevent oversized uploads
+- ✅ Implemented required column validation for material master files (품번, 품명 required)
+- ✅ Implemented required column validation for BOM files (품번, 수량 required)
+- ✅ Enhanced exception handling with specific error types: ValueError, EmptyDataError, ParserError, FileNotFoundError
+- ✅ Added comprehensive error messages for each failure scenario with user-friendly language
+- ✅ Implemented proper database rollback (db.session.rollback()) for all error conditions
+- ✅ Strengthened handle_material_upload(), handle_bom_upload(), and compare() functions
 - ✅ **LEVEL SYSTEM ROLLBACK**: Successfully reverted BOM level numbering from decimal format (1, 1.1, 1.1.1) back to integer format (0, 1, 2, 3, 4) for improved usability
 - ✅ Removed decimal_level columns from BOMItem and BOMDifference models
 - ✅ Updated BOMParser to use simple integer level parsing (parse_level_from_excel)
