@@ -19,19 +19,13 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """메인 페이지 - 개발용: 로그인 우회하여 바로 대시보드 접근"""
-    # 개발용 자동 로그인 (admin 계정)
-    if not session.get('authenticated'):
-        app.logger.info("[INDEX] 개발용 자동 로그인 - admin 계정")
-        session.clear()
-        session.permanent = True
-        session['user_id'] = '1'  # admin 사용자 ID
-        session['username'] = 'admin'
-        session['authenticated'] = True
-        session.modified = True
-    
-    app.logger.info(f"[INDEX] Auto-login activated, redirecting to dashboard: {session.get('username')}")
-    return redirect(url_for('dashboard'))
+    """메인 페이지 - 로그인 상태 확인 후 적절한 페이지로 이동"""
+    if session.get('authenticated') and session.get('user_id'):
+        # 이미 로그인된 사용자는 대시보드로 이동
+        return redirect(url_for('dashboard'))
+    else:
+        # 로그인되지 않은 사용자는 로그인 페이지로 이동
+        return redirect(url_for('login'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
