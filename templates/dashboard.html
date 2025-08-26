@@ -186,24 +186,24 @@
                 <p><strong>이메일:</strong> {{ current_user.email or '미설정' if current_user else '로딩 중...' }}</p>
                 
                 <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e0e0e0;">
-                    <h6 style="margin-bottom: 10px; color: #495057; font-size: 200%;">권한 현황</h6>
-                    <p style="font-size: 70%;"><strong>BOM 파일 업로드/등록:</strong> <span style="color: #28a745;">허용</span></p>
-                    <p style="font-size: 70%;"><strong>데이터 조회:</strong> <span style="color: #28a745;">허용</span></p>
-                    <p style="font-size: 70%;"><strong>데이터 삭제:</strong> 
+                    <h3 style="margin-bottom: 10px; color: #495057;">권한 현황</h3>
+                    <p style="font-size: 100%;"><strong>BOM 파일 업로드/등록:</strong> <span style="color: #28a745;">허용</span></p>
+                    <p style="font-size: 100%;"><strong>데이터 조회:</strong> <span style="color: #28a745;">허용</span></p>
+                    <p style="font-size: 100%;"><strong>데이터 삭제:</strong> 
                         {% if current_user and current_user.role == 'admin' %}
                             <span style="color: #28a745;">허용</span>
                         {% else %}
                             <span style="color: #dc3545;">제한</span>
                         {% endif %}
                     </p>
-                    <p style="font-size: 70%;"><strong>기준정보 수정:</strong> 
+                    <p style="font-size: 100%;"><strong>기준정보 수정:</strong> 
                         {% if current_user and current_user.role == 'admin' %}
                             <span style="color: #28a745;">허용</span>
                         {% else %}
                             <span style="color: #dc3545;">제한</span>
                         {% endif %}
                     </p>
-                    <p style="font-size: 70%;"><strong>사용자 관리:</strong> 
+                    <p style="font-size: 100%;"><strong>사용자 관리:</strong> 
                         {% if current_user and current_user.role == 'admin' %}
                             <span style="color: #28a745;">허용</span>
                         {% else %}
