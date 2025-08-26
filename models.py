@@ -114,6 +114,7 @@ class Equipment(db.Model):
     active = db.Column(db.Boolean, default=True)
     
     # 관계
+    creator = db.relationship('User', backref=db.backref('equipments', lazy=True))
     bom_uploads = db.relationship('BOMUpload', backref='equipment', lazy=True)
     
     def __repr__(self):
