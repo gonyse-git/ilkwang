@@ -38,7 +38,10 @@
     
     <script src="https://unpkg.com/feather-icons"></script>
     <script>
-        feather.replace();
+        // Initialize feather icons safely
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
         
         console.log('Login success page loaded');
         console.log('Dashboard URL: {{ dashboard_url }}');

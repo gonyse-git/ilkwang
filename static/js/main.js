@@ -1,9 +1,11 @@
 // 일광대시보드 메인 JavaScript 파일
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Feather Icons 초기화
+    // Feather Icons 재초기화 (동적 콘텐츠용)
     if (typeof feather !== 'undefined') {
         feather.replace();
+    } else {
+        console.warn('[Main.js] Feather Icons library not loaded');
     }
 
     // 툴팁 초기화
