@@ -13,20 +13,16 @@ class CostCalculator:
         item_costs = {}  # 모든 자재의 정보 (표시용)
         parent_child_map = {}  # parent-child 관계
         
-        # 자재기준정보에 있는 자재만 처리 (단순화)
+        # 자재기준정보를 한번에 가져와서 메모리에서 매칭 (N+1 쿼리 방지)
+        # 활성화된 기준정보 우선 가져오기
+        active_set_materials = {m.material_code: m for m in MaterialMaster.query.filter_by(is_active_set=True).all()}
+        # 일반 활성 자재정보 가져오기
+        active_materials = {m.material_code: m for m in MaterialMaster.query.filter_by(active=True).all()}
+        
         excluded_materials = []
         for item in bom_items:
-            # 활성화된 기준정보가 있으면 우선 사용, 없으면 최신 활성 데이터 사용
-            material = MaterialMaster.query.filter_by(
-                material_code=item.material_code,
-                is_active_set=True
-            ).first()
-            
-            if not material:
-                material = MaterialMaster.query.filter_by(
-                    material_code=item.material_code,
-                    active=True
-                ).first()
+            # 메모리에서 자재 정보 조회
+            material = active_set_materials.get(item.material_code) or active_materials.get(item.material_code)
             
             # 자재기준정보에 없는 자재는 제외하고 계속 진행
             if not material:
@@ -142,19 +138,15 @@ class CostCalculator:
         # Old BOM을 자재코드별로 매핑 (중복 자재 합산)
         old_items_map = {}
         old_items_set = set()  # Old BOM에 존재하는 모든 자재 코드 추적
+        # Old BOM용 자재기준정보도 한번에 가져오기 (성능 최적화)
+        if not hasattr(self, '_active_set_materials'):
+            self._active_set_materials = {m.material_code: m for m in MaterialMaster.query.filter_by(is_active_set=True).all()}
+        if not hasattr(self, '_active_materials'):
+            self._active_materials = {m.material_code: m for m in MaterialMaster.query.filter_by(active=True).all()}
+        
         for item in old_bom_items:
-            # Old BOM의 자재도 자재기준정보에서 단가 조회
-            # 활성화된 기준정보 우선 조회
-            material = MaterialMaster.query.filter_by(
-                material_code=item.material_code,
-                is_active_set=True
-            ).first()
-            
-            if not material:
-                material = MaterialMaster.query.filter_by(
-                    material_code=item.material_code,
-                    active=True
-                ).first()
+            # 메모리에서 자재 정보 조회
+            material = self._active_set_materials.get(item.material_code) or self._active_materials.get(item.material_code)
             
             # 자재기준정보에 없는 경우 이 항목도 제외
             if not material:
@@ -187,17 +179,8 @@ class CostCalculator:
         excluded_materials = []
         
         for new_item in new_bom_items:
-            # 자재기준정보에서 단가 조회 (활성화된 기준정보 우선)
-            material = MaterialMaster.query.filter_by(
-                material_code=new_item.material_code,
-                is_active_set=True
-            ).first()
-            
-            if not material:
-                material = MaterialMaster.query.filter_by(
-                    material_code=new_item.material_code,
-                    active=True
-                ).first()
+            # 메모리에서 자재 정보 조회 (이미 로드된 데이터 사용)
+            material = self._active_set_materials.get(new_item.material_code) or self._active_materials.get(new_item.material_code)
             
             # 자재기준정보에 없는 경우 분석에서 제외하고 기록
             if not material:
@@ -398,17 +381,8 @@ class CostCalculator:
             if level not in level_costs:
                 level_costs[level] = {}
             
-            # 자재 단가 조회 (활성화된 기준정보 우선)
-            material = MaterialMaster.query.filter_by(
-                material_code=item.material_code,
-                is_active_set=True
-            ).first()
-            
-            if not material:
-                material = MaterialMaster.query.filter_by(
-                    material_code=item.material_code,
-                    active=True
-                ).first()
+            # 메모리에서 자재 정보 조회 (이미 로드된 데이터 사용)
+            material = self._active_set_materials.get(item.material_code) or self._active_materials.get(item.material_code)
             
             unit_price = item.unit_price or (material.unit_price if material else 0)
             item_total_cost = item.quantity * unit_price
