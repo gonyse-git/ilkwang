@@ -1893,13 +1893,13 @@ def download_database_schema():
         wb.save(output)
         output.seek(0)
         
-        # 파일명 생성
-        filename = f"일광대시보드_데이터베이스스키마_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        # 파일명 생성 (영문으로 변경)
+        filename = f"ilgwang_database_schema_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
         
         # 응답 생성
         response = make_response(output.getvalue())
         response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+        response.headers['Content-Disposition'] = f'attachment; filename={filename}'
         
         app.logger.info(f"User {get_current_user().name} downloaded database schema")
         
