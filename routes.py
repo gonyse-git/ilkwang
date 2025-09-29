@@ -1034,9 +1034,17 @@ def activate_material_set(uploaded_by, upload_date):
 def view_analysis(analysis_id):
     """분석 결과 상세 보기 - 모든 사용자가 모든 분석 결과 조회 가능"""
     try:
-        analysis = BOMAnalysis.query.get_or_404(analysis_id)
+        # eager loading으로 differences 관계를 명시적으로 로드
+        from sqlalchemy.orm import joinedload
+        analysis = BOMAnalysis.query.options(
+            joinedload(BOMAnalysis.differences),
+            joinedload(BOMAnalysis.old_bom),
+            joinedload(BOMAnalysis.new_bom),
+            joinedload(BOMAnalysis.analyzer)
+        ).get_or_404(analysis_id)
         
         # 모든 사용자가 모든 분석 결과를 볼 수 있음 (권한 확인 제거)
+        app.logger.info(f"Loading analysis {analysis_id}: {len(analysis.differences)} differences found")
         
         return render_template('compare.html', 
                              analysis=analysis,
