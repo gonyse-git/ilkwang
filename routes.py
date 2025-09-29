@@ -757,29 +757,32 @@ def save_analysis():
         analysis.changed_items_count = data.get('changed_items_count', 0)
         
         db.session.add(analysis)
-        db.session.commit()
+        db.session.flush()  # analysis.id를 얻기 위해 flush
         
         # 차이점 상세 정보 저장
-        if 'differences' in data:
-            for diff_data in data['differences']:
-                difference = BOMDifference()
-                difference.analysis_id = analysis.id
-                difference.material_code = diff_data['material_code']
-                difference.material_name = diff_data.get('material_name')
-                difference.change_type = diff_data['change_type']
-                difference.level = diff_data.get('level')
-                difference.old_quantity = diff_data.get('old_quantity')
-                difference.old_unit_price = diff_data.get('old_unit_price')
-                difference.old_total_cost = diff_data.get('old_total_cost')
-                difference.new_quantity = diff_data.get('new_quantity')
-                difference.new_unit_price = diff_data.get('new_unit_price')
-                difference.new_total_cost = diff_data.get('new_total_cost')
-                difference.quantity_diff = diff_data.get('quantity_diff')
-                difference.price_diff = diff_data.get('price_diff')
-                difference.cost_diff = diff_data.get('cost_diff')
-                db.session.add(difference)
+        differences_data = data.get('differences', [])
+        app.logger.info(f"Saving analysis '{data['analysis_name']}' with {len(differences_data)} differences")
+        
+        for diff_data in differences_data:
+            difference = BOMDifference()
+            difference.analysis_id = analysis.id
+            difference.material_code = diff_data.get('material_code', '')
+            difference.material_name = diff_data.get('material_name', '')
+            difference.change_type = diff_data.get('change_type', '')
+            difference.level = diff_data.get('level', 0)
+            difference.old_quantity = diff_data.get('old_quantity')
+            difference.old_unit_price = diff_data.get('old_unit_price')
+            difference.old_total_cost = diff_data.get('old_total_cost')
+            difference.new_quantity = diff_data.get('new_quantity')
+            difference.new_unit_price = diff_data.get('new_unit_price')
+            difference.new_total_cost = diff_data.get('new_total_cost')
+            difference.quantity_diff = diff_data.get('quantity_diff')
+            difference.price_diff = diff_data.get('price_diff')
+            difference.cost_diff = diff_data.get('cost_diff')
+            db.session.add(difference)
         
         db.session.commit()
+        app.logger.info(f"Analysis saved successfully: {analysis.id} with {len(differences_data)} differences")
         
         return jsonify({'success': True, 'analysis_id': analysis.id})
     
