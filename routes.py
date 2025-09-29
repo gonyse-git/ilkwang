@@ -1605,6 +1605,29 @@ def manage_users():
                 app.logger.error(f"[MANAGE_USERS] Error changing role for user {user_id}: {str(e)}")
                 flash('역할 변경 중 오류가 발생했습니다.', 'danger')
         
+        elif action == 'reset_password':
+            user_id = request.form.get('user_id')
+            
+            if not user_id:
+                flash('사용자 ID가 필요합니다.', 'danger')
+                return redirect(url_for('manage_users'))
+            
+            try:
+                user_to_reset = User.query.get_or_404(user_id)
+                username = user_to_reset.username
+                
+                # 사용자명과 동일한 초기 비밀번호로 설정
+                user_to_reset.set_password(username)
+                db.session.commit()
+                
+                app.logger.info(f"[MANAGE_USERS] User {current_user.username} reset password for user: {username}")
+                flash(f'사용자 "{username}"의 비밀번호가 초기 비밀번호로 재설정되었습니다. (초기 비밀번호: {username})', 'success')
+                
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"[MANAGE_USERS] Error resetting password for user {user_id}: {str(e)}")
+                flash('비밀번호 재설정 중 오류가 발생했습니다.', 'danger')
+        
         return redirect(url_for('manage_users'))
     
     # GET 요청 - 사용자 목록 표시
