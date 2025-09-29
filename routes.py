@@ -1753,7 +1753,8 @@ def download_database_schema():
             cell.border = border
         
         # 테이블 정보 조회
-        schema_query = """
+        from sqlalchemy import text
+        schema_query = text("""
         SELECT 
             table_name,
             COUNT(*) as column_count
@@ -1761,7 +1762,7 @@ def download_database_schema():
         WHERE table_schema = 'public' 
         GROUP BY table_name 
         ORDER BY table_name
-        """
+        """)
         
         result = db.session.execute(schema_query).fetchall()
         
@@ -1802,7 +1803,7 @@ def download_database_schema():
             cell.border = border
         
         # 상세 스키마 정보 조회
-        detail_query = """
+        detail_query = text("""
         SELECT 
             t.table_name,
             c.column_name,
@@ -1848,7 +1849,7 @@ def download_database_schema():
             AND t.table_type = 'BASE TABLE'
             AND c.table_name IS NOT NULL
         ORDER BY t.table_name, c.ordinal_position
-        """
+        """)
         
         detail_result = db.session.execute(detail_query).fetchall()
         
