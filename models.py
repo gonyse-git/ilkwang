@@ -207,7 +207,7 @@ class BOMDifference(db.Model):
     analysis_id = db.Column(db.Integer, db.ForeignKey('bom_analyses.id'), nullable=False)
     material_code = db.Column(db.String(50), nullable=False)
     material_name = db.Column(db.String(200))
-    change_type = db.Column(db.String(20), nullable=False)  # 'added', 'deleted', 'quantity_changed', 'price_changed'
+    change_type = db.Column(db.String(50), nullable=False)  # 'added', 'deleted', 'quantity_changed', 'price_changed', 'both_changed'
     level = db.Column(db.Integer)  # 계층 레벨 (0=최상위, 1,2,3... 하위레벨)
     
     # Old BOM 데이터
