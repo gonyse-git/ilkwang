@@ -170,6 +170,17 @@
                                                 </button>
                                             </form>
                                             
+                                            <!-- 비밀번호 리셋 버튼 -->
+                                            <form method="POST" style="display: inline;">
+                                                <input type="hidden" name="action" value="reset_password">
+                                                <input type="hidden" name="user_id" value="{{ user.id }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-warning" 
+                                                        title="초기 비밀번호로 리셋" 
+                                                        onclick="return confirm('{{ user.username }}의 비밀번호를 초기 비밀번호({{ user.username }})로 리셋하시겠습니까?')">
+                                                    <i data-feather="key" style="width: 14px; height: 14px;"></i>
+                                                </button>
+                                            </form>
+                                            
                                             <!-- 삭제 버튼 (자기 자신은 삭제 불가) -->
                                             {% if user.id != current_user.id %}
                                             <form method="POST" style="display: inline;">
