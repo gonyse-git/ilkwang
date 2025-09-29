@@ -1711,3 +1711,199 @@ def not_found_error(error):
 def internal_error(error):
     db.session.rollback()
     return render_template('500.html'), 500
+
+@app.route('/download_database_schema')
+@session_login_required
+def download_database_schema():
+    """데이터베이스 스키마를 엑셀 파일로 다운로드"""
+    try:
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        from openpyxl.utils import get_column_letter
+        from datetime import datetime
+        from io import BytesIO
+        
+        # 워크북 생성
+        wb = openpyxl.Workbook()
+        
+        # 기본 워크시트 제거
+        wb.remove(wb.active)
+        
+        # 스키마 개요 시트
+        overview_ws = wb.create_sheet("스키마 개요")
+        
+        # 헤더 스타일
+        header_font = Font(bold=True, color="FFFFFF")
+        header_fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+        header_alignment = Alignment(horizontal="center", vertical="center")
+        border = Border(
+            left=Side(style='thin'),
+            right=Side(style='thin'),
+            top=Side(style='thin'),
+            bottom=Side(style='thin')
+        )
+        
+        # 개요 시트 헤더
+        overview_headers = ["테이블명", "컬럼 수", "설명"]
+        for col, header in enumerate(overview_headers, 1):
+            cell = overview_ws.cell(row=1, column=col, value=header)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_alignment
+            cell.border = border
+        
+        # 테이블 정보 조회
+        schema_query = """
+        SELECT 
+            table_name,
+            COUNT(*) as column_count
+        FROM information_schema.columns 
+        WHERE table_schema = 'public' 
+        GROUP BY table_name 
+        ORDER BY table_name
+        """
+        
+        result = db.session.execute(schema_query).fetchall()
+        
+        # 테이블 설명 매핑
+        table_descriptions = {
+            'users': '사용자 정보 및 권한 관리',
+            'material_master': '자재 기준정보 (단가, 공급업체 등)',
+            'equipment': '설비 정보',
+            'equipment_types': '설비 유형 분류',
+            'units': '단위 정보 (개, kg, m 등)',
+            'bom_uploads': '업로드된 BOM 파일 정보',
+            'bom_items': 'BOM 파일의 개별 자재 항목',
+            'bom_analyses': 'BOM 비교 분석 결과',
+            'bom_differences': 'BOM 비교 분석의 상세 차이점'
+        }
+        
+        # 개요 데이터 입력
+        for row, (table_name, column_count) in enumerate(result, 2):
+            overview_ws.cell(row=row, column=1, value=table_name).border = border
+            overview_ws.cell(row=row, column=2, value=column_count).border = border
+            overview_ws.cell(row=row, column=3, value=table_descriptions.get(table_name, '')).border = border
+        
+        # 컬럼 너비 조정
+        overview_ws.column_dimensions['A'].width = 20
+        overview_ws.column_dimensions['B'].width = 12
+        overview_ws.column_dimensions['C'].width = 40
+        
+        # 상세 스키마 시트
+        detail_ws = wb.create_sheet("상세 스키마")
+        
+        # 상세 시트 헤더
+        detail_headers = ["테이블명", "컬럼명", "데이터 타입", "최대 길이", "NULL 허용", "기본값", "제약조건", "참조"]
+        for col, header in enumerate(detail_headers, 1):
+            cell = detail_ws.cell(row=1, column=col, value=header)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_alignment
+            cell.border = border
+        
+        # 상세 스키마 정보 조회
+        detail_query = """
+        SELECT 
+            t.table_name,
+            c.column_name,
+            c.data_type,
+            c.character_maximum_length,
+            c.is_nullable,
+            c.column_default,
+            CASE 
+                WHEN pk.column_name IS NOT NULL THEN 'PRIMARY KEY'
+                WHEN fk.column_name IS NOT NULL THEN 'FOREIGN KEY'
+                ELSE ''
+            END as constraint_type,
+            CASE 
+                WHEN fk.column_name IS NOT NULL THEN 
+                    fk.foreign_table_name || '(' || fk.foreign_column_name || ')'
+                ELSE ''
+            END as references
+        FROM information_schema.tables t
+        LEFT JOIN information_schema.columns c ON t.table_name = c.table_name
+        LEFT JOIN (
+            SELECT 
+                kcu.table_name,
+                kcu.column_name
+            FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu 
+                ON tc.constraint_name = kcu.constraint_name
+            WHERE tc.constraint_type = 'PRIMARY KEY'
+        ) pk ON c.table_name = pk.table_name AND c.column_name = pk.column_name
+        LEFT JOIN (
+            SELECT 
+                kcu.table_name,
+                kcu.column_name,
+                ccu.table_name AS foreign_table_name,
+                ccu.column_name AS foreign_column_name
+            FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu 
+                ON tc.constraint_name = kcu.constraint_name
+            JOIN information_schema.constraint_column_usage ccu 
+                ON ccu.constraint_name = tc.constraint_name
+            WHERE tc.constraint_type = 'FOREIGN KEY'
+        ) fk ON c.table_name = fk.table_name AND c.column_name = fk.column_name
+        WHERE t.table_schema = 'public' 
+            AND t.table_type = 'BASE TABLE'
+            AND c.table_name IS NOT NULL
+        ORDER BY t.table_name, c.ordinal_position
+        """
+        
+        detail_result = db.session.execute(detail_query).fetchall()
+        
+        # 상세 데이터 입력
+        current_table = None
+        table_fill = PatternFill(start_color="F2F2F2", end_color="F2F2F2", fill_type="solid")
+        
+        for row, record in enumerate(detail_result, 2):
+            # 테이블이 바뀔 때마다 배경색 적용
+            if current_table != record[0]:
+                current_table = record[0]
+                use_background = (row // 10) % 2 == 0
+            
+            for col, value in enumerate(record, 1):
+                cell = detail_ws.cell(row=row, column=col, value=str(value) if value else '')
+                cell.border = border
+                if use_background and col == 1:  # 테이블명 컬럼에만 배경색
+                    cell.fill = table_fill
+        
+        # 컬럼 너비 조정
+        column_widths = [15, 20, 18, 12, 12, 30, 15, 25]
+        for i, width in enumerate(column_widths, 1):
+            detail_ws.column_dimensions[get_column_letter(i)].width = width
+        
+        # 메타데이터 시트
+        meta_ws = wb.create_sheet("메타데이터")
+        meta_ws.cell(row=1, column=1, value="생성일시").font = Font(bold=True)
+        meta_ws.cell(row=1, column=2, value=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+        meta_ws.cell(row=2, column=1, value="생성자").font = Font(bold=True)
+        meta_ws.cell(row=2, column=2, value=get_current_user().name)
+        meta_ws.cell(row=3, column=1, value="데이터베이스").font = Font(bold=True)
+        meta_ws.cell(row=3, column=2, value="PostgreSQL")
+        meta_ws.cell(row=4, column=1, value="시스템").font = Font(bold=True)
+        meta_ws.cell(row=4, column=2, value="일광대시보드 (BOM 비교 분석 시스템)")
+        
+        meta_ws.column_dimensions['A'].width = 15
+        meta_ws.column_dimensions['B'].width = 30
+        
+        # 엑셀 파일을 메모리에 저장
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+        
+        # 파일명 생성
+        filename = f"일광대시보드_데이터베이스스키마_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        
+        # 응답 생성
+        response = make_response(output.getvalue())
+        response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        response.headers['Content-Disposition'] = f'attachment; filename="{filename}"'
+        
+        app.logger.info(f"User {get_current_user().name} downloaded database schema")
+        
+        return response
+        
+    except Exception as e:
+        app.logger.error(f"Error generating database schema: {str(e)}")
+        return f"스키마 생성 중 오류가 발생했습니다: {str(e)}", 500
