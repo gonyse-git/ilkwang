@@ -1793,8 +1793,13 @@ def download_database_schema():
         # 상세 스키마 시트
         detail_ws = wb.create_sheet("상세 스키마")
         
-        # 상세 시트 헤더
-        detail_headers = ["테이블명", "컬럼명", "데이터 타입", "최대 길이", "NULL 허용", "기본값", "제약조건", "참조"]
+        # 상세 시트 헤더 (이미지 요구사항에 맞춤)
+        detail_headers = [
+            "TableName", "TableObjectID", "TableDescription", "ColumnID", "ColumnName",
+            "DataType", "MaxLength", "Precision", "Scale", "DataTypeFull",
+            "Nullable", "Identity", "InPrimaryKey", "InForeignKey", "DefaultValue",
+            "ForeignKeyTableNames", "ReferenceTables"
+        ]
         for col, header in enumerate(detail_headers, 1):
             cell = detail_ws.cell(row=1, column=col, value=header)
             cell.font = header_font
@@ -1802,27 +1807,37 @@ def download_database_schema():
             cell.alignment = header_alignment
             cell.border = border
         
-        # 상세 스키마 정보 조회
+        # 상세 스키마 정보 조회 (이미지 요구사항에 맞춤)
         detail_query = text("""
         SELECT 
-            t.table_name,
-            c.column_name,
-            c.data_type,
-            c.character_maximum_length,
-            c.is_nullable,
-            c.column_default,
+            t.table_name as TableName,
+            COALESCE(cls.oid, 0) as TableObjectID,
+            COALESCE(obj_description(cls.oid), '') as TableDescription,
+            c.ordinal_position as ColumnID,
+            c.column_name as ColumnName,
+            c.data_type as DataType,
+            COALESCE(c.character_maximum_length, c.numeric_precision, 0) as MaxLength,
+            COALESCE(c.numeric_precision, 0) as Precision,
+            COALESCE(c.numeric_scale, 0) as Scale,
             CASE 
-                WHEN pk.column_name IS NOT NULL THEN 'PRIMARY KEY'
-                WHEN fk.column_name IS NOT NULL THEN 'FOREIGN KEY'
-                ELSE ''
-            END as constraint_type,
-            CASE 
-                WHEN fk.column_name IS NOT NULL THEN 
-                    fk.foreign_table_name || '(' || fk.foreign_column_name || ')'
-                ELSE ''
-            END as references
+                WHEN c.character_maximum_length IS NOT NULL THEN 
+                    c.data_type || '(' || c.character_maximum_length || ')'
+                WHEN c.numeric_precision IS NOT NULL AND c.numeric_scale IS NOT NULL THEN
+                    c.data_type || '(' || c.numeric_precision || ',' || c.numeric_scale || ')'
+                WHEN c.numeric_precision IS NOT NULL THEN
+                    c.data_type || '(' || c.numeric_precision || ')'
+                ELSE c.data_type
+            END as DataTypeFull,
+            CASE WHEN c.is_nullable = 'YES' THEN 'True' ELSE 'False' END as Nullable,
+            CASE WHEN c.is_identity = 'YES' THEN 'True' ELSE 'False' END as Identity,
+            CASE WHEN pk.column_name IS NOT NULL THEN 'True' ELSE 'False' END as InPrimaryKey,
+            CASE WHEN fk.column_name IS NOT NULL THEN 'True' ELSE 'False' END as InForeignKey,
+            COALESCE(c.column_default, '') as DefaultValue,
+            COALESCE(fk.foreign_table_name, '') as ForeignKeyTableNames,
+            COALESCE(fk.foreign_table_name || '(' || fk.foreign_column_name || ')', '') as ReferenceTables
         FROM information_schema.tables t
         LEFT JOIN information_schema.columns c ON t.table_name = c.table_name
+        LEFT JOIN pg_class cls ON cls.relname = t.table_name AND cls.relkind = 'r'
         LEFT JOIN (
             SELECT 
                 kcu.table_name,
@@ -1869,8 +1884,8 @@ def download_database_schema():
                 if use_background and col == 1:  # 테이블명 컬럼에만 배경색
                     cell.fill = table_fill
         
-        # 컬럼 너비 조정
-        column_widths = [15, 20, 18, 12, 12, 30, 15, 25]
+        # 컬럼 너비 조정 (17개 컬럼에 맞춤)
+        column_widths = [15, 12, 20, 8, 15, 12, 10, 10, 8, 18, 8, 8, 12, 12, 20, 18, 25]
         for i, width in enumerate(column_widths, 1):
             detail_ws.column_dimensions[get_column_letter(i)].width = width
         
